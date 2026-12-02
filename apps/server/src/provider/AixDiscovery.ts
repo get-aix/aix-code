@@ -14,6 +14,8 @@ const FailureReason = Schema.Literals([
   "gateway-rejected",
   "catalog-unsupported",
   "profile-not-found",
+  "config-not-found",
+  "secret-unavailable",
   "oauth-unsupported",
   "invalid-json",
   "invalid-schema",
@@ -164,6 +166,10 @@ const decodeErrorEnvelope = Schema.decodeUnknownOption(ErrorEnvelope);
 
 const failureReason = (code: string, category: string): AixDiscoveryError["reason"] => {
   switch (code) {
+    case "config_not_found":
+      return "config-not-found";
+    case "secret_unavailable":
+      return "secret-unavailable";
     case "profile_not_found":
     case "no_profile_selected":
       return "profile-not-found";

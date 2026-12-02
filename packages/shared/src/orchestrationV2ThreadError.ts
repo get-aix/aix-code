@@ -5,6 +5,12 @@ import type {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
+export const AIX_CODEX_START_FAILURE = "aix_codex_start_failure";
+
+export function isAixCodexStartFailure(failure: OrchestrationV2ProviderFailure | null): boolean {
+  return failure?.code === AIX_CODEX_START_FAILURE && failure.retryable === true;
+}
+
 type ErrorTurnItem = Extract<OrchestrationV2TurnItem, { type: "error" }>;
 /** Only error items are read, so callers may pass items stripped of other fields. */
 type FailureScanTurnItem =

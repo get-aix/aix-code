@@ -3,6 +3,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import {
   type EnvironmentId,
+  type ModelSelection,
   type ProviderInteractionMode,
   type RunId,
   type RuntimeMode,
@@ -30,6 +31,7 @@ interface ComposerResumeInput {
   readonly currentRouteThreadKeyRef: { readonly current: string | null };
   readonly activeThread: EnvironmentThreadShell | undefined;
   readonly resumableRunId: RunId | null;
+  readonly aixRetrySelection: ModelSelection | null;
   readonly hasHeldQueuedRuns: boolean;
   readonly canResume: boolean;
   readonly isSendBusy: boolean;
@@ -62,6 +64,7 @@ export function useComposerResume(input: ComposerResumeInput) {
     currentRouteThreadKeyRef,
     activeThread,
     resumableRunId,
+    aixRetrySelection,
     hasHeldQueuedRuns,
     canResume,
     isSendBusy,
@@ -112,18 +115,22 @@ export function useComposerResume(input: ComposerResumeInput) {
       }
       // Read before the first await: the composer follows the route, so after the user switches
       // threads it holds the other thread's model.
-      const modelSelection = composerRef.current?.getSendContext().selectedModelSelection;
+      const modelSelection =
+        aixRetrySelection ?? composerRef.current?.getSendContext().selectedModelSelection;
       const createdAt = new Date().toISOString();
-      const settingsResult = await persistThreadSettingsForNextTurn({
-        threadId,
-        createdAt,
-        ...(localCheckoutBranchMismatch
-          ? { branch: localCheckoutBranchMismatch.currentBranch }
-          : {}),
-        runtimeMode,
-        interactionMode: DEFAULT_INTERACTION_MODE,
-      });
-      if (settingsResult._tag === "Failure") return settingsResult;
+      const settingsResult =
+        aixRetrySelection === null
+          ? await persistThreadSettingsForNextTurn({
+              threadId,
+              createdAt,
+              ...(localCheckoutBranchMismatch
+                ? { branch: localCheckoutBranchMismatch.currentBranch }
+                : {}),
+              runtimeMode,
+              interactionMode: DEFAULT_INTERACTION_MODE,
+            })
+          : null;
+      if (settingsResult?._tag === "Failure") return settingsResult;
       const turnResult = await startThreadTurn({
         environmentId,
         input: {
@@ -136,12 +143,15 @@ export function useComposerResume(input: ComposerResumeInput) {
             text: "",
             attachments: [],
           },
-          runtimeMode,
-          interactionMode: DEFAULT_INTERACTION_MODE,
+          runtimeMode: aixRetrySelection ? activeThread.runtimeMode : runtimeMode,
+          interactionMode: aixRetrySelection
+            ? activeThread.interactionMode
+            : DEFAULT_INTERACTION_MODE,
           dispatchMode: "start",
         },
       });
-      if (turnResult._tag === "Failure" || !hasHeldQueuedRuns) return turnResult;
+      if (turnResult._tag === "Failure" || !hasHeldQueuedRuns || aixRetrySelection !== null)
+        return turnResult;
       clearUsageLimitsFor(routeThreadKey);
       return resumeThreadQueue({ environmentId, input: { threadId } });
     };

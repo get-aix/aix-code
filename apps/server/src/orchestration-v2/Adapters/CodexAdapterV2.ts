@@ -2015,7 +2015,7 @@ export const layerAppServerClientFactory: Layer.Layer<
             new ProviderAdapter.ProviderAdapterOpenSessionError({
               driver: CODEX_PROVIDER,
               providerSessionId: input.providerSessionId,
-              cause: new Error(cause.message),
+              cause,
             }),
         ),
       );

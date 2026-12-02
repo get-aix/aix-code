@@ -1,3 +1,4 @@
+import { CodexAixLaunchError } from "../provider/CodexAixLaunch.ts";
 import {
   serializeAssistantCitation,
   expandAssistantCitationsForProvider,
@@ -3275,6 +3276,38 @@ effectIt.effect("terminalizes a starting run when its provider session cannot op
         },
       },
     ]);
+  }),
+);
+
+effectIt.effect("shows a safe AIX Work failure without dispatching the stored prompt", () =>
+  Effect.gen(function* () {
+    const harness = makeLocalCommandHarness({
+      text: "Stored Work prompt",
+      openFailure: new ProviderAdapter.ProviderAdapterOpenSessionError({
+        driver: ProviderDriverKind.make("codex"),
+        providerSessionId: ProviderSessionId.make("aix-work-session"),
+        cause: new CodexAixLaunchError({ reason: "secret-unavailable" }),
+      }),
+    });
+
+    yield* harness.startWithRetry;
+
+    const projection = harness.projection();
+    expect(harness.open).toHaveBeenCalledOnce();
+    expect(harness.startRootRun).not.toHaveBeenCalled();
+    expect(projection.runs.at(-1)).toMatchObject({ status: "failed", startedAt: null });
+    expect(projection.turnItems).toMatchObject([
+      {
+        type: "error",
+        status: "failed",
+        failure: {
+          code: "aix_codex_start_failure",
+          retryable: true,
+          message: expect.stringContaining("could not load the selected Work key"),
+        },
+      },
+    ]);
+    expect(JSON.stringify(projection.turnItems)).not.toContain("Stored Work prompt");
   }),
 );
 
