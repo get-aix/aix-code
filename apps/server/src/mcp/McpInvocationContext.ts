@@ -16,6 +16,7 @@ import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import { formatThreadLink, hostedThreadLink } from "@t3tools/shared/threadLinks";
+import type { ModelLane } from "@t3tools/shared/modelLanes";
 
 const ALL_MCP_CAPABILITIES = [
   "preview",
@@ -54,6 +55,8 @@ export interface McpClientCaller {
   readonly narrowedTo?: ClientModes | undefined;
   /** A linked environment's thread this request is made for (`T3-Sender-Thread`). */
   readonly senderThread?: OrchestrationV2LinkedSender | undefined;
+  /** Model lanes approved for a linked environment's calling thread (`T3-Allowed-Lanes`). */
+  readonly allowedLanes?: ReadonlyArray<ModelLane> | undefined;
   /** An outside client's thread links go through this hosted app, as Copy thread's do. */
   readonly hostedAppUrl?: string | undefined;
 }
@@ -78,6 +81,12 @@ export const LINK_EXPIRES_AT_HEADER = "t3-link-expires-at";
  * it. Read only from a linked client.
  */
 export const SENDER_THREAD_HEADER = "t3-sender-thread";
+
+/**
+ * `T3-Allowed-Lanes: <lane>,<lane>,...`, each URI-encoded: the model lanes
+ * approved for the linked environment's calling thread. Read only from a linked client.
+ */
+export const ALLOWED_LANES_HEADER = "t3-allowed-lanes";
 
 export interface ClientModes {
   readonly runtimeMode: RuntimeMode;

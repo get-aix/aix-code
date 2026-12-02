@@ -2895,9 +2895,11 @@ const make = Effect.gen(function* () {
           .map((provider) => {
             const lane = laneOfInstance(provider);
             const needsApproval =
-              parent !== undefined &&
-              parentProject !== undefined &&
-              !isLaneAllowed(parentProject, threadAllowedLanes(parent.thread), lane);
+              parent !== undefined && parentProject !== undefined
+                ? !isLaneAllowed(parentProject, threadAllowedLanes(parent.thread), lane)
+                : scope.client?.linked === true && scope.client.allowedLanes !== undefined
+                  ? !scope.client.allowedLanes.includes(lane)
+                  : false;
             // Snapshots list instances any project enables; delegate_task checks the caller's project.
             const enabledForCaller =
               parent === undefined ||

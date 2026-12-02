@@ -25,8 +25,11 @@ import {
   DispatchModeLimit,
   type DispatchModeRefusal,
 } from "../orchestration-v2/DispatchModeLimit.ts";
+import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import * as ProjectService from "../project/ProjectService.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
-import { isAixLane, laneOfInstanceOrId } from "@t3tools/shared/modelLanes";
+import * as RemoteModelLanes from "../peer/RemoteModelLanes.ts";
+import { isAixLane, type ModelLane } from "@t3tools/shared/modelLanes";
 import {
   assertFullAccessNamingLink,
   assertNotLinked,
@@ -476,6 +479,8 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
 ) {
   // Optional so toolkits that never leave this environment build without it.
   const forwarding = yield* Effect.serviceOption(PeerForwarding.PeerForwarding);
+  const projects = yield* Effect.serviceOption(ProjectService.ProjectService);
+  const threads = yield* Effect.serviceOption(ThreadManagement.ThreadManagementService);
   const handlers: Record<string, unknown> = { ...checked };
   for (const [name, declaration] of Object.entries<Declaration<unknown>>(declarations)) {
     const tool = toolkit.tools[name];
@@ -507,6 +512,7 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
         if (scope.linkedEnvironments === false) return yield* PeerForwarding.linkedEnvironmentsOff;
         yield* (remote as RemoteCheck<typeof params>)(params);
         if (Option.isNone(forwarding)) return yield* linksUnavailable;
+        let extraAllowedLanes: ReadonlyArray<ModelLane> | undefined;
         if (name === "t3_thread_launch" && "modelSelection" in params) {
           const selection = params.modelSelection;
           const instanceId =
@@ -516,6 +522,10 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
             typeof selection.instanceId === "string"
               ? selection.instanceId
               : undefined;
+          let targetLane: ModelLane | undefined;
+          let remoteProviders:
+            | ReadonlyArray<{ readonly providerInstanceId: string; readonly lane?: string }>
+            | undefined;
           if (instanceId !== undefined && !BUILT_IN_PERSONAL_INSTANCES.has(instanceId)) {
             const capabilities = yield* forwarding.value.call(
               scope,
@@ -523,22 +533,55 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
               target,
               { environmentId: target },
             );
+            remoteProviders = capabilities.providers;
             const provider = capabilities.providers.find(
               (candidate) => candidate.providerInstanceId === instanceId,
             );
-            const aix = isAixLane(provider?.lane ?? laneOfInstanceOrId(instanceId));
-            if (aix && capabilities.features.modelLanes !== true) {
+            targetLane = RemoteModelLanes.resolveTargetLane(instanceId, provider?.lane);
+            if (isAixLane(targetLane) && capabilities.features.modelLanes !== true) {
               return yield* new OrchestratorMcpFailure({
                 code: "model_lane_not_allowed",
                 message: `Linked environment ${target} does not advertise model lane enforcement, so AIX provider ${instanceId} cannot be selected there.`,
               });
             }
+          } else if (instanceId !== undefined) {
+            targetLane = "personal";
+          }
+          if (targetLane !== undefined && scope.thread !== undefined && Option.isSome(threads)) {
+            const callerThread = yield* threads.value
+              .getThreadShell(scope.thread.threadId)
+              .pipe(Effect.mapError(unavailable));
+            if (callerThread !== null) {
+              const callerProject = Option.isNone(projects)
+                ? undefined
+                : Option.getOrUndefined(
+                    yield* projects.value
+                      .getById(callerThread.projectId)
+                      .pipe(Effect.orElseSucceed(() => Option.none())),
+                  );
+              const authorized = yield* RemoteModelLanes.authorizeRemoteLaneLaunch({
+                callerThread,
+                callerProject,
+                targetLane,
+                ...(remoteProviders === undefined ? {} : { remoteProviders }),
+                threads: threads.value,
+              });
+              if (authorized.extraAllowedLanes.length > 0) {
+                extraAllowedLanes = authorized.extraAllowedLanes;
+              }
+            }
           }
         }
-        const result = yield* forwarding.value.call(scope, tool, target, {
-          ...params,
-          environmentId,
-        });
+        const result = yield* forwarding.value.call(
+          scope,
+          tool,
+          target,
+          {
+            ...params,
+            environmentId,
+          },
+          extraAllowedLanes === undefined ? undefined : { extraAllowedLanes },
+        );
         return forwarded === undefined ? result : yield* forwarded(params, target, result);
       });
   }

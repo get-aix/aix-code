@@ -486,6 +486,13 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           );
           const inheritedLanes = allowedLanesForProject(parentProject, threadAllowedLanes(caller));
           allowedLanes = [...new Set([...inheritedLanes, targetLane])];
+        } else if (
+          caller === undefined &&
+          linkOrigin !== undefined &&
+          !replaying &&
+          scope.client?.allowedLanes !== undefined
+        ) {
+          allowedLanes = scope.client.allowedLanes;
         }
         let startedRuntimeMode =
           projectDefaults !== undefined && input.runtimeMode === undefined

@@ -26,8 +26,10 @@ import { assertNotLinked } from "../mcp/linkOrigin.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { readCaller, unavailable } from "../mcp/threadAccess.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import * as ProjectService from "../project/ProjectService.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import * as PeerMcpClient from "./PeerMcpClient.ts";
+import * as RemoteModelLanes from "./RemoteModelLanes.ts";
 
 // Match local waits: return before MCP client timeouts and T3 Connect's ~100 s idle drop.
 const DEFAULT_WAIT_TIMEOUT_MS = 30_000;
@@ -53,6 +55,7 @@ export class PeerForwarding extends Context.Service<
       tool: T,
       environmentId: EnvironmentId,
       params: Tool.Parameters<T>,
+      options?: { readonly extraAllowedLanes?: ReadonlyArray<string> | undefined },
     ) => Effect.Effect<Tool.Success<T>, OrchestratorMcpFailure>;
     /** `t3_thread_read` there. */
     readonly readThread: (
@@ -117,6 +120,7 @@ const make = Effect.gen(function* () {
   const links = yield* PeerLinks.PeerLinks;
   const crypto = yield* Digest.Digest;
   const threads = yield* ThreadManagement.ThreadManagementService;
+  const projects = yield* Effect.serviceOption(ProjectService.ProjectService);
 
   /**
    * The caller's own limits and thread, which travel with every forwarded call: the peer sees only the
@@ -172,6 +176,7 @@ const make = Effect.gen(function* () {
     success: Schema.Top,
     environmentId: EnvironmentId,
     params: unknown,
+    options?: { readonly extraAllowedLanes?: ReadonlyArray<string> | undefined },
   ) {
     const { caller, limits } = yield* forwardingCaller(scope);
     const encoded = (yield* Schema.encodeUnknownEffect(parameters as Schema.Encoder<unknown>)(
@@ -198,12 +203,30 @@ const make = Effect.gen(function* () {
             threadId: caller.id,
             title: caller.title,
           };
+    const callerProject =
+      caller === undefined || Option.isNone(projects)
+        ? undefined
+        : Option.getOrUndefined(
+            yield* projects.value
+              .getById(caller.projectId)
+              .pipe(Effect.orElseSucceed(() => Option.none())),
+          );
+    const allowedLanes =
+      caller === undefined
+        ? undefined
+        : [
+            ...new Set([
+              ...RemoteModelLanes.callerAllowedLanes(caller, callerProject),
+              ...(options?.extraAllowedLanes ?? []),
+            ]),
+          ];
     return yield* peers.call({
       environmentId,
       tool: toolName,
       arguments: args,
       limits,
       ...(sender === undefined ? {} : { sender }),
+      ...(allowedLanes === undefined ? {} : { allowedLanes }),
       success: success as Schema.Decoder<A>,
     });
   });
@@ -263,11 +286,19 @@ const make = Effect.gen(function* () {
       : undefined;
   };
 
-  const call: PeerForwarding["Service"]["call"] = (scope, tool, environmentId, params) => {
+  const call: PeerForwarding["Service"]["call"] = (scope, tool, environmentId, params, options) => {
     const forwardTool = (
       args: unknown,
     ): Effect.Effect<Tool.Success<typeof tool>, OrchestratorMcpFailure> =>
-      forward(scope, tool.name, tool.parametersSchema, tool.successSchema, environmentId, args);
+      forward(
+        scope,
+        tool.name,
+        tool.parametersSchema,
+        tool.successSchema,
+        environmentId,
+        args,
+        options,
+      );
     const newest = newestPage(tool.name, params);
     const forwarded: Effect.Effect<
       Tool.Success<typeof tool>,

@@ -50,9 +50,10 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import { forkParked } from "../serverActivation.ts";
-import { isAixLane, laneOfInstanceOrId, projectHomeLane } from "@t3tools/shared/modelLanes";
+import { isAixLane, projectHomeLane } from "@t3tools/shared/modelLanes";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import * as PeerLinks from "./PeerLinks.ts";
+import * as RemoteModelLanes from "./RemoteModelLanes.ts";
 
 /** How long one follow of a remote task waits on its thread there before checking again. */
 const FOLLOW_WAIT_MS = 10 * 60 * 1_000;
@@ -337,7 +338,7 @@ const make = Effect.gen(function* () {
       const provider = capabilities?.providers.find(
         (candidate) => candidate.providerInstanceId === instanceId,
       );
-      const targetLane = provider?.lane ?? laneOfInstanceOrId(instanceId);
+      const targetLane = RemoteModelLanes.resolveTargetLane(instanceId, provider?.lane);
       if (capabilities?.features.modelLanes !== true && isAixLane(targetLane)) {
         return yield* new OrchestratorMcpFailure({
           code: "model_lane_not_allowed",
@@ -354,6 +355,23 @@ const make = Effect.gen(function* () {
           message: `Pass crossingReason to explain why this task needs lane ${targetLane}; it differs from this project's home lane.`,
         });
       }
+      // One key for the launch there and the record here, so a retry finds both.
+      // Both are scoped to the provider session, as every key a caller passes is:
+      // the forwarder scopes the launch's, and the record's names it.
+      const key = input.clientRequestId ?? (yield* random.uuidV4());
+      const commandId = CommandId.make(
+        `command:mcp:${encodeURIComponent(scope.requestNamespace)}:remote-delegate:${encodeURIComponent(key)}`,
+      );
+      const isRetryOfAcceptedDelegation =
+        input.clientRequestId !== undefined && (yield* threads.hasReceipt(commandId));
+      const { extraAllowedLanes } = yield* RemoteModelLanes.authorizeRemoteLaneLaunch({
+        callerThread: parent.thread,
+        callerProject: Option.getOrUndefined(sourceProject),
+        targetLane,
+        ...(capabilities === undefined ? {} : { remoteProviders: capabilities.providers }),
+        threads,
+        skipTaskGrantConsumption: isRetryOfAcceptedDelegation,
+      });
       const model =
         target.model ?? (instanceId === inherited.instanceId ? inherited.model : undefined);
       if (model === undefined) {
@@ -402,10 +420,6 @@ const make = Effect.gen(function* () {
         parent.thread.projectId,
         target.projectId,
       );
-      // One key for the launch there and the record here, so a retry finds both.
-      // Both are scoped to the provider session, as every key a caller passes is:
-      // the forwarder scopes the launch's, and the record's names it.
-      const key = input.clientRequestId ?? (yield* random.uuidV4());
       const task = taskPrompt(input);
       const title = input.title ?? parent.thread.title;
       const launched = yield* forwarding.call(
@@ -427,13 +441,11 @@ const make = Effect.gen(function* () {
             title: parent.thread.title,
           },
         },
+        extraAllowedLanes.length === 0 ? undefined : { extraAllowedLanes },
       );
       const link = yield* links.get(target.environmentId).pipe(
         Effect.map(Option.getOrUndefined),
         Effect.orElseSucceed(() => undefined),
-      );
-      const commandId = CommandId.make(
-        `command:mcp:${encodeURIComponent(scope.requestNamespace)}:remote-delegate:${encodeURIComponent(key)}`,
       );
       const remoteChild: OrchestrationV2RemoteTaskChild = {
         environmentId: target.environmentId,

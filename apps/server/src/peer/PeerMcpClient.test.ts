@@ -150,6 +150,60 @@ it.effect("tells the peer which thread a call is made for", () =>
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
+const allowedLanesToolkit = Toolkit.make(
+  Tool.make("allowed_lanes", {
+    description: "Returns the model lanes forwarded by the linked peer.",
+    success: Schema.Struct({ allowedLanes: Schema.NullOr(Schema.Array(Schema.String)) }),
+    dependencies: [McpInvocationContext.McpInvocationContext],
+  }),
+);
+
+it.effect("forwards approved model lanes to a linked peer via T3-Allowed-Lanes", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const handlers = McpToolAccess.toLayer(allowedLanesToolkit, {
+        allowed_lanes: McpToolAccess.reads(() =>
+          McpInvocationContext.McpInvocationContext.pipe(
+            Effect.map((scope) => ({
+              allowedLanes: scope.client?.allowedLanes ? [...scope.client.allowedLanes] : null,
+            })),
+          ),
+        ),
+      });
+      const box = descriptorOf("environment-box", "Box");
+      const b = yield* servePeer(
+        box,
+        McpHttpServer.toolkitRegistration(allowedLanesToolkit, handlers),
+      );
+      const context = yield* Layer.build(
+        layerLinkingEnvironment(descriptorOf("environment-a", "A")),
+      );
+      const links = Context.get(context, PeerLinks.PeerLinks);
+      const client = Context.get(context, PeerMcpClient.PeerMcpClient);
+      yield* linkTo(links, b);
+
+      const withLanes = yield* client.call({
+        environmentId: box.environmentId,
+        tool: "allowed_lanes",
+        arguments: {},
+        limits: { runtimeMode: "full-access", interactionMode: "default" },
+        allowedLanes: ["personal", "aix:p"],
+        success: Schema.Struct({ allowedLanes: Schema.NullOr(Schema.Array(Schema.String)) }),
+      });
+      expect(withLanes).toEqual({ allowedLanes: ["personal", "aix:p"] });
+
+      const withoutLanes = yield* client.call({
+        environmentId: box.environmentId,
+        tool: "allowed_lanes",
+        arguments: {},
+        limits: { runtimeMode: "full-access", interactionMode: "default" },
+        success: Schema.Struct({ allowedLanes: Schema.NullOr(Schema.Array(Schema.String)) }),
+      });
+      expect(withoutLanes).toEqual({ allowedLanes: null });
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
 it.effect.each([false, true])(
   "reuses an initialized session before its first call finishes (cancelled: %s)",
   (cancelFirst) =>

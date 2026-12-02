@@ -109,6 +109,8 @@ interface BoxThread {
   readonly delegatedFrom: Ref.Ref<ThreadLaunch.ThreadLaunchInput["delegatedFrom"] | null>;
   /** The model and modes it was launched with. */
   readonly launchedWith: Ref.Ref<LaunchedWith | null>;
+  /** The approved model lanes forwarded to the launch on box. */
+  readonly launchedAllowedLanes: Ref.Ref<ReadonlyArray<string> | undefined>;
   /** The first message the thread there was launched with. */
   readonly message: Ref.Ref<string | null>;
   readonly status: Ref.Ref<OrchestrationV2Run["status"]>;
@@ -168,6 +170,7 @@ const makeBoxThread = Effect.gen(function* () {
     ),
     delegatedFrom: yield* Ref.make<ThreadLaunch.ThreadLaunchInput["delegatedFrom"] | null>(null),
     launchedWith: yield* Ref.make<LaunchedWith | null>(null),
+    launchedAllowedLanes: yield* Ref.make<ReadonlyArray<string> | undefined>(undefined),
     message: yield* Ref.make<string | null>(null),
     status: yield* Ref.make<OrchestrationV2Run["status"]>("running"),
     reply: yield* Ref.make<string | null>("Working…"),
@@ -232,8 +235,8 @@ const boxProjects: ReadonlyArray<Project> = [
   },
 ];
 
-const serveBox = (thread: BoxThread) => {
-  return servePeer(box, boxToolkitLayer(thread));
+const serveBox = (thread: BoxThread, providers: ReadonlyArray<ServerProvider> = [boxClaude]) => {
+  return servePeer(box, boxToolkitLayer(thread, providers));
 };
 
 const boxRunId = RunId.make("run:box");
@@ -241,7 +244,10 @@ const boxLaterRunId = RunId.make("run:box-later");
 const boxQueuedRunId = RunId.make("run:box-queued");
 const continuationOf = (runId: RunId) => RunId.make(`${runId}:restarted`);
 
-const boxToolkitLayer = (thread: BoxThread) => {
+const boxToolkitLayer = (
+  thread: BoxThread,
+  providers: ReadonlyArray<ServerProvider> = [boxClaude],
+) => {
   const runId = boxRunId;
   const interrupts = new Set<string>();
   const shellOf = (threadId: ThreadId) =>
@@ -544,6 +550,7 @@ const boxToolkitLayer = (thread: BoxThread) => {
                 interactionMode: input.interactionMode,
               }),
             ),
+            Effect.andThen(Ref.set(thread.launchedAllowedLanes, input.allowedLanes)),
             Effect.andThen(Effect.flatten(Ref.get(thread.afterLaunch))),
             Effect.as({
               threadId: input.threadId,
@@ -595,12 +602,12 @@ const boxToolkitLayer = (thread: BoxThread) => {
     ),
     Layer.provide(
       Layer.mock(ProviderRegistry.ProviderRegistry)({
-        getProviders: Effect.succeed([boxClaude]),
+        getProviders: Effect.succeed(providers),
       }),
     ),
     Layer.provide(
       Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
-        list: () => Effect.succeed([boxClaude.instanceId]),
+        list: () => Effect.succeed(providers.map((provider) => provider.instanceId)),
       }),
     ),
     Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
@@ -2852,4 +2859,165 @@ it.effect("a local task runs in this thread's project", () =>
       expect(JSON.stringify(result.content)).toContain("invalid_request");
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+const boxAixCodexP: ServerProvider = {
+  instanceId: ProviderInstanceId.make("aix-codex-p"),
+  driver: ProviderDriverKind.make("codex"),
+  aixProfile: "p",
+  enabled: true,
+  installed: true,
+  version: "test",
+  status: "ready",
+  auth: { status: "authenticated" },
+  checkedAt: "2026-09-13T00:00:00.000Z",
+  models: [{ slug: "gpt-5.4", name: "GPT-5.4", isCustom: false, capabilities: null }],
+  slashCommands: [],
+  skills: [],
+};
+
+it.effect(
+  "enforces and forwards thread-level model lane approvals across linked environments on delegate_task",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const thread = yield* makeBoxThread;
+        const b = yield* serveBox(thread, [boxClaude, boxAixCodexP]);
+        const offers = yield* SubscriptionRef.make<
+          ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+        >([]);
+        const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+        const a = yield* makeLaptop(database, offers);
+        yield* linkTo(a.links, b, "full-access");
+        yield* seedParent(a);
+
+        // Before approval, capabilities on box reports aix-codex-p as needing approval.
+        const capsBefore = yield* a.call("orchestrator_capabilities", {
+          environmentId: box.environmentId,
+        });
+        expect(capsBefore.isError).toBe(false);
+        const aixBefore = (
+          capsBefore.structuredContent as {
+            providers: Array<{ providerInstanceId: string; needsApproval: boolean }>;
+          }
+        ).providers.find((provider) => provider.providerInstanceId === "aix-codex-p");
+        expect(aixBefore?.needsApproval).toBe(true);
+
+        // Delegating to aix-codex-p on box before approval is rejected locally without launching on box.
+        const denied = yield* a.call("delegate_task", {
+          task: "Run on aix:p before approval.",
+          crossingReason: "Need aix:p on box.",
+          target: {
+            environmentId: box.environmentId,
+            providerInstanceId: "aix-codex-p",
+            model: "gpt-5.4",
+          },
+        });
+        expect(denied.isError).toBe(true);
+        expect(JSON.stringify(denied.content)).toContain("model_lane_not_allowed");
+        expect(yield* Ref.get(thread.launched)).toBeNull();
+
+        // Grant thread-level approval for aix:p on the laptop parent thread.
+        const turnItemId = TurnItemId.make("turn-item:lane-request:remote-thread-allow");
+        yield* a.threads.dispatch({
+          type: "lane_request.record",
+          commandId: CommandId.make("cmd:lane-allow-thread"),
+          threadId: parentThreadId,
+          runId: parentRunId,
+          nodeId: parentRootNode,
+          turnItemId,
+          lane: "aix:p",
+          providerInstanceId: ProviderInstanceId.make("aix-codex-p"),
+          providerLabel: "AIX Codex (p)",
+          reason: "Allow aix:p for this thread",
+          requestedFor: "thread",
+          laneStatus: "allowed_thread",
+        });
+
+        // After approval, capabilities on box reports aix-codex-p as no longer needing approval.
+        const capsAfter = yield* a.call("orchestrator_capabilities", {
+          environmentId: box.environmentId,
+        });
+        expect(capsAfter.isError).toBe(false);
+        const aixAfter = (
+          capsAfter.structuredContent as {
+            providers: Array<{ providerInstanceId: string; needsApproval: boolean }>;
+          }
+        ).providers.find((provider) => provider.providerInstanceId === "aix-codex-p");
+        expect(aixAfter?.needsApproval).toBe(false);
+
+        // Delegating to aix-codex-p on box now succeeds and forwards allowedLanes.
+        const allowed = yield* a.call("delegate_task", {
+          task: "Run on aix:p after approval.",
+          crossingReason: "Need aix:p on box.",
+          target: {
+            environmentId: box.environmentId,
+            providerInstanceId: "aix-codex-p",
+            model: "gpt-5.4",
+          },
+        });
+        expect(allowed.isError).toBe(false);
+        expect(yield* Ref.get(thread.launched)).not.toBeNull();
+        expect(yield* Ref.get(thread.launchedAllowedLanes)).toEqual(["personal", "aix:p"]);
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect(
+  "consumes a single-use allowed_task grant on remote delegate_task and rejects a second launch",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const thread = yield* makeBoxThread;
+        const b = yield* serveBox(thread, [boxClaude, boxAixCodexP]);
+        const offers = yield* SubscriptionRef.make<
+          ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+        >([]);
+        const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+        const a = yield* makeLaptop(database, offers);
+        yield* linkTo(a.links, b, "full-access");
+        yield* seedParent(a);
+
+        // Grant one-time task approval for aix:p on the laptop parent thread.
+        const turnItemId = TurnItemId.make("turn-item:lane-request:remote-task-allow");
+        yield* a.threads.dispatch({
+          type: "lane_request.record",
+          commandId: CommandId.make("cmd:lane-allow-task"),
+          threadId: parentThreadId,
+          runId: parentRunId,
+          nodeId: parentRootNode,
+          turnItemId,
+          lane: "aix:p",
+          providerInstanceId: ProviderInstanceId.make("aix-codex-p"),
+          providerLabel: "AIX Codex (p)",
+          reason: "Allow one task on aix:p",
+          requestedFor: "task",
+          laneStatus: "allowed_task",
+        });
+
+        const first = yield* a.call("delegate_task", {
+          task: "First task on aix:p.",
+          crossingReason: "One-time aix:p task.",
+          target: {
+            environmentId: box.environmentId,
+            providerInstanceId: "aix-codex-p",
+            model: "gpt-5.4",
+          },
+        });
+        expect(first.isError).toBe(false);
+        expect(yield* Ref.get(thread.launchedAllowedLanes)).toEqual(["personal", "aix:p"]);
+
+        const second = yield* a.call("delegate_task", {
+          task: "Second task on aix:p should fail.",
+          crossingReason: "Should not reuse one-time grant.",
+          target: {
+            environmentId: box.environmentId,
+            providerInstanceId: "aix-codex-p",
+            model: "gpt-5.4",
+          },
+        });
+        expect(second.isError).toBe(true);
+        expect(JSON.stringify(second.content)).toContain("model_lane_not_allowed");
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
