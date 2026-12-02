@@ -22,6 +22,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { v2Projection } from "./orchestrationV2TestFixtures.ts";
 import {
+  aixStartRetrySelection,
   canResumeThread,
   deriveReportedModelSelection,
   deriveLatestThreadRun,
@@ -346,6 +347,46 @@ describe("thread execution presentation", () => {
       lastErrorClass: null,
     });
     expect(deriveResumableRunId(providerError, deriveThreadRuntime(providerError))).toBeNull();
+  });
+
+  it("offers an unsent AIX Work turn for retry with the original model and profile", () => {
+    const failed = { ...run("aix-failed", 1, "failed"), startedAt: null, completedAt: now };
+    const item = {
+      id: TurnItemId.make("aix-error"),
+      threadId: v2Projection.thread.id,
+      runId: failed.id,
+      nodeId: failed.rootNodeId,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 1,
+      type: "error" as const,
+      status: "failed" as const,
+      title: "Work turn did not start",
+      startedAt: now,
+      completedAt: now,
+      updatedAt: now,
+      failure: {
+        class: "provider_error" as const,
+        message: "Work key unavailable",
+        code: "aix_codex_start_failure",
+        retryable: true,
+      },
+    };
+    const projection = { ...v2Projection, runs: [failed], turnItems: [item] };
+    const resumable = deriveResumableRunId(projection, deriveThreadRuntime(projection));
+    expect(resumable).toBe(failed.id);
+    expect(aixStartRetrySelection(projection, resumable)).toEqual(failed.modelSelection);
+    expect(
+      deriveResumableRunId(
+        { ...projection, turnItems: [{ ...item, failure: { ...item.failure, retryable: false } }] },
+        null,
+      ),
+    ).toBeNull();
+    expect(
+      deriveResumableRunId({ ...projection, runs: [failed, run("newer", 2, "completed")] }, null),
+    ).toBeNull();
   });
 
   it("keeps live activity attached to an executing run when a newer run is queued", () => {

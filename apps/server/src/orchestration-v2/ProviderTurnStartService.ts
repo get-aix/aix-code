@@ -1,3 +1,5 @@
+import { AIX_CODEX_START_FAILURE } from "@t3tools/shared/orchestrationV2ThreadError";
+import { CodexAixLaunchError } from "../provider/CodexAixLaunch.ts";
 import { classifyCodexManagedError } from "../provider/CodexManagedErrors.ts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
@@ -200,6 +202,7 @@ function unsettledStoppedProviderTurn(
 export const isProviderTurnStartError = Schema.is(ProviderTurnStartError);
 const isProviderAdapterProtocolError = Schema.is(ProviderAdapter.ProviderAdapterProtocolError);
 const isProviderAdapterTurnStartError = Schema.is(ProviderAdapter.ProviderAdapterTurnStartError);
+const isCodexAixLaunchError = Schema.is(CodexAixLaunchError);
 const isProviderAdapterOpenSessionError = Schema.is(
   ProviderAdapter.ProviderAdapterOpenSessionError,
 );
@@ -748,6 +751,7 @@ export const layer: Layer.Layer<
           readonly title: string;
           readonly error: Error;
           readonly message?: string;
+          readonly code?: string;
         }) {
           yield* settleRunBeforeStart({
             run,
@@ -766,6 +770,7 @@ export const layer: Layer.Layer<
                 cause: failed.error,
                 message: failed.message ?? startFailureMessage(failed.error),
                 class: "provider_error",
+                ...(failed.code === undefined ? {} : { code: failed.code, retryable: true }),
               }),
             },
           });
@@ -1105,11 +1110,24 @@ export const layer: Layer.Layer<
           "cause" in failure &&
           isProviderAdapterOpenSessionError(failure.cause) &&
           failure.cause.requiresSignIn === true;
-        if (input.willRetry === true && !requiresSignIn) return yield* failure;
+        const adapterCause = "cause" in failure ? failure.cause : undefined;
+        const aixLaunchError =
+          isProviderAdapterOpenSessionError(adapterCause) &&
+          isCodexAixLaunchError(adapterCause.cause)
+            ? adapterCause.cause
+            : null;
+        if (input.willRetry === true && !requiresSignIn && aixLaunchError === null)
+          return yield* failure;
         yield* settleStartFailure({
           signal: "provider-session-open-failure",
-          title: "Provider session failed to open",
+          title:
+            aixLaunchError === null
+              ? "Provider session failed to open"
+              : "AIX Work turn did not start",
           error: sessionResult.failure,
+          ...(aixLaunchError === null
+            ? {}
+            : { message: aixLaunchError.message, code: AIX_CODEX_START_FAILURE }),
         });
         return;
       }

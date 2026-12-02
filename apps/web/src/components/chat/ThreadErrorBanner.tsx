@@ -1,3 +1,4 @@
+import { AIX_CODEX_START_FAILURE } from "@t3tools/shared/orchestrationV2ThreadError";
 import type { OrchestrationV2ProviderFailureClass } from "@t3tools/contracts";
 import {
   CHATGPT_USAGE_LIMIT_CODE,
@@ -84,14 +85,17 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
   onDismiss,
   errorClass,
   errorCode,
+  onRetryAixStart,
 }: {
   error: string | null;
   errorClass?: OrchestrationV2ProviderFailureClass | null;
   errorCode?: string | null;
   onDismiss?: () => void;
+  onRetryAixStart?: (() => void) | undefined;
 }) {
   const gt = useGT();
   if (!error) return null;
+  const retryAixStart = errorCode === AIX_CODEX_START_FAILURE ? onRetryAixStart : undefined;
   const workspaceLimit = errorCode === CHATGPT_WORKSPACE_USAGE_LIMIT_CODE;
   const chatGptLimit = workspaceLimit || errorCode === CHATGPT_USAGE_LIMIT_CODE;
   const variant = errorClass === "usage_limit" || chatGptLimit ? "warning" : "error";
@@ -121,7 +125,7 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
             <ExpandableText text={error} collapsedText={getThreadErrorBannerMessage(error)} />
           )}
         </AlertDescription>
-        {(chatGptLimit || onDismiss) && (
+        {(chatGptLimit || retryAixStart || onDismiss) && (
           <AlertAction>
             {workspaceLimit ? (
               <Button variant="default" size="sm" onClick={copyAdminRequest}>
@@ -129,6 +133,11 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
               </Button>
             ) : chatGptLimit ? (
               <ChatGptUsageButton variant="default" size="sm" />
+            ) : null}
+            {retryAixStart ? (
+              <Button variant="default" size="sm" onClick={retryAixStart}>
+                <T>Resume</T>
+              </Button>
             ) : null}
             {onDismiss ? (
               <Button
