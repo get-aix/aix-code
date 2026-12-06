@@ -80,7 +80,7 @@
               pnpm = pkgs.pnpm_12;
               inherit (old) pnpmWorkspaces;
               fetcherVersion = 5;
-              hash = "sha256-5ncmrXOIU3sxrB6XaauC/6PPL4YyHaUO62ST1y1O2B8=";
+              hash = "sha256-OOWOuXgI5fEcdAF+SjJnJW5waKB9vMxHHYk1JtesL1o=";
             };
             # Register x-scheme-handler/t3code in the packaged .desktop file
             # so t3code:// sign-in callbacks work out of the box on Linux.
