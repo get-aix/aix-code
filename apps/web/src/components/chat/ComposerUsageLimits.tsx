@@ -9,7 +9,7 @@ import { paceRemainingPercent, resolveUsageLimitAccountsScope } from "@t3tools/s
 import { formatUsd } from "@t3tools/shared/usageFormat";
 import { composerWorkUsage } from "@t3tools/client-runtime/state/usage-grouping";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { GaugeIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -47,9 +47,9 @@ function AccountSummary({ account }: { readonly account: UsageLimitsReport["acco
         <RedactedSensitiveText
           key={label}
           value={label}
-          ariaLabel={gt("Toggle account label visibility")}
-          revealTooltip={gt("Click to reveal account")}
-          hideTooltip={gt("Click to hide account")}
+          ariaLabel={gt`Toggle account label visibility`}
+          revealTooltip={gt`Click to reveal account`}
+          hideTooltip={gt`Click to hide account`}
           className="max-w-full truncate align-bottom font-sans text-xs leading-normal"
         />
       ) : (
@@ -76,18 +76,31 @@ export function usageLimitsBannerItem(
   const reset = work?.resetsAt;
   const [first] = accounts;
   const single = accounts.length === 1 && first ? first : null;
+  const workReset = reset
+    ? ` · ${resolve(
+        msg`resets ${{
+          date: new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(
+            new Date(reset),
+          ),
+        }}`,
+      )}`
+    : "";
   const summary =
     selectedScope === "work" ? (
-      `${resolve(msg("{group} · Work", { group: groupName }))}${reset ? ` · ${resolve(msg("resets {date}", { date: new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(reset)) }))}` : ""}`
+      `${resolve(msg`${{ group: groupName }} · Work`)}${workReset}`
     ) : groups.size > 1 ? (
       resolve(msg("Personal and Work"))
     ) : single ? (
       <AccountSummary account={single} />
     ) : (
       resolve(
-        msg("{count, plural, one {{count} account} other {{count} accounts}}", {
-          count: accounts.length,
-        }),
+        msg`${plural(
+          { count: accounts.length },
+          {
+            one: part`${{ count: accounts.length }} account`,
+            other: part`${{ count: accounts.length }} accounts`,
+          },
+        )}`,
       )
     );
   return {
@@ -133,11 +146,10 @@ export function modelFallbackBannerItem(
     id: "fallback-model",
     variant: "info",
     icon: <GaugeIcon />,
-    title: resolve(msg("Using {model}", { model: fallbackModelName })),
+    title: resolve(msg`Using ${{ model: fallbackModelName }}`),
     description: resetsAt
       ? resolve(
-          msg("{provider} is out of usage · resets {time}", {
-            provider: defaultProviderName,
+          msg`${{ provider: defaultProviderName }} is out of usage · resets ${{
             time: formatUpcomingTimestamp(
               resetsAt,
               timestampFormat,
@@ -145,12 +157,12 @@ export function modelFallbackBannerItem(
               undefined,
               resolve,
             ),
-          }),
+          }}`,
         )
-      : resolve(msg("{provider} is out of usage", { provider: defaultProviderName })),
+      : resolve(msg`${{ provider: defaultProviderName }} is out of usage`),
     actions: (
       <Button size="xs" variant="ghost" onClick={onUseDefault}>
-        {resolve(msg("Use {model}", { model: defaultModelName }))}
+        {resolve(msg`Use ${{ model: defaultModelName }}`)}
       </Button>
     ),
     dismissLabel: resolve(msg("Dismiss fallback model notice")),
@@ -297,7 +309,7 @@ function WorkUsageLimitsRows({
       {projectAmounts ? (
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 border-t py-2">
           <span className="text-xs text-muted-foreground">
-            {gt("{group} project total", { group: groupName })}
+            {gt`${{ group: groupName }} project total`}
           </span>
           <span className="text-sm tabular-nums">
             <b>{formatUsd(projectAmounts.spent)}</b>

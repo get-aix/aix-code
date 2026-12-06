@@ -26,8 +26,8 @@ export function UsageScopeControl({
             if (value === "personal" || value === "work") onChange(value);
           }}
         >
-          <SelectTrigger aria-label={gt("Usage scope")} size="compact" variant="ghost">
-            <SelectValue>{scope === "work" ? gt("Work") : gt("Personal")}</SelectValue>
+          <SelectTrigger aria-label={gt`Usage scope`} size="compact" variant="ghost">
+            <SelectValue>{scope === "work" ? gt`Work` : gt`Personal`}</SelectValue>
           </SelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             <SelectItem value="personal">
@@ -43,7 +43,7 @@ export function UsageScopeControl({
   }
   return (
     <ToggleGroup
-      aria-label={gt("Usage scope")}
+      aria-label={gt`Usage scope`}
       variant="segmented"
       value={[scope]}
       onValueChange={(next) => {

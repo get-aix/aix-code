@@ -147,15 +147,15 @@ function groupLabel(
 ): string | null {
   switch (triggerKind) {
     case "pull-request":
-      return resolve(msg("Pull requests"));
+      return resolve(msg`Pull requests`);
     case "slash-command":
-      return resolve(msg("Commands"));
+      return resolve(msg`Commands`);
     case "skill":
-      return resolve(msg("Skills"));
+      return resolve(msg`Skills`);
     case "path":
       return items.every((item) => item.type === "path")
-        ? resolve(msg("Files"))
-        : resolve(msg("Mentions"));
+        ? resolve(msg`Files`)
+        : resolve(msg`Mentions`);
     default:
       return null;
   }
@@ -167,19 +167,19 @@ function emptyText(
   resolve: MessageResolver,
 ): string {
   if (isLoading) {
-    return triggerKind === "path" ? resolve(msg("Searching files…")) : resolve(msg("Loading…"));
+    return triggerKind === "path" ? resolve(msg`Searching files…`) : resolve(msg`Loading…`);
   }
   switch (triggerKind) {
     case "pull-request":
-      return resolve(msg("No matching pull requests."));
+      return resolve(msg`No matching pull requests.`);
     case "path":
-      return resolve(msg("No matching mentions."));
+      return resolve(msg`No matching mentions.`);
     case "skill":
-      return resolve(msg("No skills found."));
+      return resolve(msg`No skills found.`);
     case "slash-command":
-      return resolve(msg("No matching commands."));
+      return resolve(msg`No matching commands.`);
     default:
-      return resolve(msg("No results."));
+      return resolve(msg`No results.`);
   }
 }
 
@@ -196,7 +196,7 @@ const CommandRow = memo(function CommandRow(props: {
     <Pressable
       accessibilityRole="button"
       {...(props.item.type === "model" && props.item.option.isFree
-        ? { accessibilityLabel: gt("{label}, free", { label: props.item.label }) }
+        ? { accessibilityLabel: gt`${{ label: props.item.label }}, free` }
         : {})}
       onPress={props.onPress}
       className="flex-row items-center gap-2.5 border-border px-3.5 py-2.5 active:opacity-60"

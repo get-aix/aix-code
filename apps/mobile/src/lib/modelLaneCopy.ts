@@ -14,7 +14,7 @@ export function laneKeyName(
   providers: ReadonlyArray<LaneProvider>,
   resolve: MessageResolver = m,
 ): string {
-  if (lane === "personal") return resolve(msg("Personal"));
+  if (lane === "personal") return resolve(msg`Personal`);
   const profileId = lane.slice("aix:".length);
   return (
     providers.find((provider) => provider.aixProfile === profileId)?.aixProfileLabel ?? profileId
@@ -28,7 +28,7 @@ export function laneTitle(
   resolve: MessageResolver = m,
 ): string {
   const name = laneKeyName(lane, providers, resolve);
-  return lane === "personal" ? name : resolve(msg("Work · {name}", { name }));
+  return lane === "personal" ? name : resolve(msg`Work · ${{ name }}`);
 }
 
 /** The send confirm: `homeName` is the project's home key, or null while the project has none. */
@@ -45,23 +45,16 @@ export function sendLaneConfirmCopy(
   return {
     title:
       lane === "personal"
-        ? resolve(msg("Use Personal in {projectTitle}?", { projectTitle }))
-        : resolve(msg("Use the {keyName} key in {projectTitle}?", { keyName, projectTitle })),
+        ? resolve(msg`Use Personal in ${{ projectTitle }}?`)
+        : resolve(msg`Use the ${{ keyName }} key in ${{ projectTitle }}?`),
     message:
       homeName === null
         ? resolve(
-            msg(
-              "{projectTitle} has no work key yet. This thread would use {keyName} from now on.",
-              { projectTitle, keyName },
-            ),
+            msg`${{ projectTitle }} has no work key yet. This thread would use ${{ keyName }} from now on.`,
           )
         : resolve(
-            msg("{projectTitle} uses {homeName}. This thread would use {keyName} from now on.", {
-              projectTitle,
-              homeName,
-              keyName,
-            }),
+            msg`${{ projectTitle }} uses ${{ homeName }}. This thread would use ${{ keyName }} from now on.`,
           ),
-    confirmText: resolve(msg("Use {keyName} in this thread", { keyName })),
+    confirmText: resolve(msg`Use ${{ keyName }} in this thread`),
   };
 }

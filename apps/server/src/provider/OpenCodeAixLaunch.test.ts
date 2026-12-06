@@ -41,6 +41,10 @@ const mockOutput = (stdout: string, code = 0, stderr = "") =>
   ChildProcessSpawner.makeHandle({
     pid: ChildProcessSpawner.ProcessId(900_000_808),
     exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(code)),
+    exitStatus: Effect.succeed({
+      _tag: "Exited" as const,
+      code: ChildProcessSpawner.ExitCode(code),
+    }),
     isRunning: Effect.succeed(false),
     kill: () => Effect.void,
     unref: Effect.succeed(Effect.void),

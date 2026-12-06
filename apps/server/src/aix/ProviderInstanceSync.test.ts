@@ -477,6 +477,27 @@ describe("planAixInstanceSync", () => {
     ]);
   });
 
+  it("grants usage access to managed instances without overriding a recorded answer", () => {
+    const [codexId, codexWant] = must([...work][0]);
+    const [openCodeId, openCodeWant] = must([...work][1]);
+    const { usageAccess: _access, ...unasked } = codexWant;
+    const current = {
+      [codexId]: unasked,
+      [openCodeId]: { ...openCodeWant, usageAccess: "denied" },
+    } as ProviderInstanceConfigMap;
+
+    expect(codexWant.usageAccess).toBe("allowed");
+    expect(
+      planAixInstanceSync({ current, desired: work, unavailableProfiles: new Set() }).map(
+        (mutation) => [
+          mutation.operation,
+          mutation.instanceId,
+          "instance" in mutation ? mutation.instance.usageAccess : undefined,
+        ],
+      ),
+    ).toEqual([["upsert", "aix-codex-work", "allowed"]]);
+  });
+
   it("never overwrites a manual instance that uses the same id", () => {
     const current = {
       [ProviderInstanceId.make("aix-codex-work")]: manualCodex(),

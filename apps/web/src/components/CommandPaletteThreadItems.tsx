@@ -24,7 +24,7 @@ import {
   deriveProviderInstanceEntries,
   type ProviderInstanceEntry,
 } from "../providerInstances";
-import { useDelegatedUnderParent, useProjects, useVisibleThreadShells } from "../state/entities";
+import { useProjects, useVisibleThreadShells } from "../state/entities";
 import {
   useEnvironmentProviders,
   useEnvironments,
@@ -36,7 +36,7 @@ import { threadEnvironment } from "../state/threads";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useAtomCommand } from "../state/use-atom-command";
 import { buildThreadRouteParams } from "../threadRoutes";
-import { filterByProjectScope } from "@t3tools/client-runtime/environment";
+import { filterByProjectScope, resolveProjectScope } from "@t3tools/client-runtime/environment";
 import { useClientEnvironmentScope } from "../environmentScope";
 import { formatRelativeTimeLabel } from "../timestampFormat";
 import type { SidebarThreadSummary } from "../types";
@@ -111,7 +111,10 @@ function useConnectedThreadSearch(query: string) {
   );
 }
 
-type PaletteActiveThread = { readonly environmentId: EnvironmentId; readonly id: ThreadId };
+type PaletteActiveThread = {
+  readonly environmentId: EnvironmentId;
+  readonly id: ThreadId;
+};
 
 /**
  * Every visible thread as a palette item. Its own hook, so the rows are cached on the
@@ -125,18 +128,26 @@ function useThreadActionItems(input: {
   const messages = useMessages();
   const gt = useGT();
   const allThreads = useVisibleThreadShells();
-  const delegatedUnderParent = useDelegatedUnderParent();
   const { environments } = useEnvironments();
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const providerEntryByEnvironmentAndInstanceId = useProviderEntryByEnvironmentAndInstanceId();
   const { activeScope } = useClientEnvironmentScope();
   const allProjects = useProjects();
-  const threads = filterByProjectScope(allThreads, activeScope, allProjects);
+  const scopedThreads = new Set(filterByProjectScope(allThreads, activeScope, allProjects));
+  const projectKeys = new Set(
+    allProjects.map((project) => `${project.environmentId}:${project.id}`),
+  );
+  // Scratch threads have no project, so they follow the default Personal scope.
+  const threads = allThreads.filter(
+    (thread) =>
+      scopedThreads.has(thread) ||
+      (activeScope === resolveProjectScope(undefined) &&
+        !projectKeys.has(`${thread.environmentId}:${thread.projectId}`)),
+  );
   const { projectByKey } = useProjectLookups();
   return buildThreadActionItems(
     {
       threads,
-      delegatedUnderParent,
       ...(environments.length > 1
         ? {
             environmentLabelOf: (thread: (typeof threads)[number]) =>
@@ -166,7 +177,7 @@ function useThreadActionItems(input: {
             projectTitle={projectTitle ?? null}
             environmentLabel={
               projectEnvironmentLocationById.get(thread.environmentId)?.label ??
-              gt("Remote", { $context: "machine location" })
+              gt({ context: "machine location" })`Remote`
             }
             branch={thread.branch}
             worktreePath={thread.worktreePath}
@@ -195,8 +206,9 @@ function useThreadActionItems(input: {
 export function useCommandPaletteThreadItems(input: {
   readonly activeThread: PaletteActiveThread | null;
   readonly threadSearchQuery: string;
+  readonly hasInteractedWithResults?: boolean;
 }) {
-  const { activeThread, threadSearchQuery } = input;
+  const { activeThread, threadSearchQuery, hasInteractedWithResults = false } = input;
   const messages = useMessages();
   const navigate = useNavigate();
   const messageSearch = useConnectedThreadSearch(threadSearchQuery);
@@ -280,6 +292,7 @@ export function useCommandPaletteThreadItems(input: {
     messageSearch.query,
     rankedMessageItems.map((item) => item.value),
     PALETTE_MESSAGE_LIMIT,
+    { locked: hasInteractedWithResults || messageSearch.isSettled },
   );
   if (order !== shownOrder) setShownOrder(order);
   const messageItemByValue = new Map(rankedMessageItems.map((item) => [item.value, item]));

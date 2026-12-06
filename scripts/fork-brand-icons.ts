@@ -286,7 +286,6 @@ async function renderVariant(sources: Sources, variant: Variant, mark: Buffer) {
 
 // Android's monochrome launcher layer and status-bar icon are flat white silhouettes of the mark.
 const FLAT_MARKS = [
-  { file: "apps/mobile/assets/android-icon-mark.png", size: 432, left: 76, top: 130, width: 279 },
   {
     file: "apps/mobile/assets/android-notification-icon.png",
     size: 96,

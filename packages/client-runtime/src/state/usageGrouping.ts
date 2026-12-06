@@ -19,8 +19,7 @@ import {
   laneOfInstance,
   laneOfInstanceOrId,
 } from "@t3tools/shared/modelLanes";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, type M } from "gt-i18n";
 
 export type UsageLimitGroup = "personal" | "work";
 export type UsageScope = UsageLimitGroup;
@@ -53,7 +52,7 @@ export interface WorkUsageGroups {
 export function groupWorkUsage(
   accounts: readonly LimitAccount[],
   now: number,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): WorkUsageGroups {
   const latestByCredential = new Map<string, LimitAccount>();
   for (const account of accounts) {

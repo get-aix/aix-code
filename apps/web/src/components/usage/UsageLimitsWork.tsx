@@ -47,7 +47,7 @@ export function UsageLimitsWork({
       <section className="flex flex-col gap-2 rounded-xl border bg-card p-4">
         <p className="text-xs text-muted-foreground">
           {month}
-          {resets ? ` · ${gt("resets {date}", { date: resets })}` : ""}
+          {resets ? ` · ${gt`resets ${{ date: resets }}`}` : ""}
         </p>
         <p className="text-3xl font-semibold text-foreground tabular-nums">
           {formatUsd(usage.spent)}{" "}
@@ -57,7 +57,7 @@ export function UsageLimitsWork({
           <>
             <div
               className="flex h-2 overflow-hidden rounded-full bg-muted"
-              aria-label={gt("Usage by group")}
+              aria-label={gt`Usage by group`}
             >
               {usage.groups.map((group, index) => (
                 <span
@@ -133,11 +133,9 @@ function KeyRow({ row, now, divider }: { row: WorkUsageRow; now: number; divider
       <span className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground">
         <span className="truncate">{row.label}</span>
         {row.status === "nearLimit" ? (
-          <StatusChip tone="destructive">{gt("Near limit")}</StatusChip>
+          <StatusChip tone="destructive">{gt`Near limit`}</StatusChip>
         ) : null}
-        {row.status === "overPace" ? (
-          <StatusChip tone="warning">{gt("Over pace")}</StatusChip>
-        ) : null}
+        {row.status === "overPace" ? <StatusChip tone="warning">{gt`Over pace`}</StatusChip> : null}
       </span>
       {window?.amounts ? (
         <span className="text-sm tabular-nums">

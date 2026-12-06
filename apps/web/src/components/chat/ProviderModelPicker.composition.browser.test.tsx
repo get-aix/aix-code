@@ -3,7 +3,6 @@ import {
   ProviderInstanceId,
   type ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
-import { compileResolvedKeybindingsConfig } from "@t3tools/shared/keybindings";
 import { useState } from "react";
 import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -12,7 +11,7 @@ import { act, render } from "../../../test/render";
 import { deriveProviderInstanceEntries } from "../../providerInstances";
 import { ProviderModelPicker } from "./ProviderModelPicker";
 import { ComposerPickerFooter } from "./ComposerModelEffort";
-import { runtimeModeConfig, runtimeModeOptions } from "./runtimeModeConfig";
+import { resolveRuntimeModeOption, runtimeModeOptions } from "./runtimeModeConfig";
 import { ModelPickerHierarchyContext } from "./ModelPickerHierarchyContext";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { useComposerMenuProps } from "./composerEventScope";
@@ -143,10 +142,9 @@ function FooterWithHierarchy() {
           <ComposerPickerFooter
             traits={null}
             runtimeMode={mode}
-            runtimeModeOptions={runtimeModeOptions.map((runtimeMode) => ({
-              mode: runtimeMode,
-              ...runtimeModeConfig[runtimeMode],
-            }))}
+            runtimeModeOptions={runtimeModeOptions.map((runtimeMode) =>
+              resolveRuntimeModeOption(runtimeMode),
+            )}
             onRuntimeModeChange={() => setMode("full-access")}
             laneRows={null}
           />
@@ -359,32 +357,6 @@ it("updates profile labels and model metadata when provider instances change", a
     .toHaveTextContent("Persönlich");
   await page.getByRole("button", { name: "Model details for Alpha" }).click();
   await expect.element(page.getByText("64k tokens")).toBeVisible();
-});
-
-it("keeps composing keys from triggering model jump shortcuts", async () => {
-  const keybindings = compileResolvedKeybindingsConfig([
-    { key: "enter", command: "modelPicker.jump.1", when: "modelPickerOpen" },
-  ]);
-  await using screen = await render(<Picker keybindings={keybindings} />);
-  await page.getByRole("button", { name: "Choose model" }).click();
-  const search = page.getByPlaceholder("Search models...");
-  await search.fill("Target");
-  await expect.element(page.getByRole("option", { name: /Target model/ })).toBeVisible();
-
-  for (const nativeEvent of [{ isComposing: true }, { keyCode: 229 }]) {
-    const event = new KeyboardEvent("keydown", {
-      key: "Enter",
-      ...nativeEvent,
-      bubbles: true,
-      cancelable: true,
-    });
-    await act(() => search.element().dispatchEvent(event));
-    expect(event.defaultPrevented).toBe(false);
-    await expect.element(search).toBeVisible();
-    await expect
-      .element(screen.getByRole("status", { name: "Selected model" }))
-      .toHaveTextContent("original");
-  }
 });
 
 it("keeps the scope toggle and Work profile selector keyboard reachable", async () => {

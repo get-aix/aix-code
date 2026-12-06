@@ -38,7 +38,7 @@ export function UsageLimitsWork({
     <View className="gap-3">
       <View className="gap-2 rounded-[24px] border-continuous bg-grouped-card p-4">
         <Text className="text-xs text-foreground-muted">
-          {resetDate === null ? month : gt("{month} · resets {resetDate}", { month, resetDate })}
+          {resetDate === null ? month : gt`${{ month }} · resets ${{ resetDate }}`}
         </Text>
         <Text className="text-3xl font-t3-bold tabular-nums text-foreground">
           {formatUsd(usage.spent)} <Text className="text-sm text-foreground-muted">spent</Text>
@@ -131,7 +131,7 @@ function KeyRow({ row, now, divider }: { row: WorkUsageRow; now: number; divider
               <Text
                 className={`text-xs font-t3-medium ${tone === "destructive" ? "text-danger-foreground" : "text-warning-foreground"}`}
               >
-                {row.status === "nearLimit" ? gt("Near limit") : gt("Over pace")}
+                {row.status === "nearLimit" ? gt`Near limit` : gt`Over pace`}
               </Text>
             </View>
           ) : null}
