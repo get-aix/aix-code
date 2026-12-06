@@ -65,8 +65,8 @@ function PendingLaneRequest(props: {
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-sm font-medium text-foreground">
           {item.requestedFor === "task"
-            ? gt("Run a subagent on {lane}?", { lane: label })
-            : gt("Use {lane} in this thread?", { lane: label })}
+            ? gt`Run a subagent on ${{ lane: label }}?`
+            : gt`Use ${{ lane: label }} in this thread?`}
         </p>
         <p className="text-sm text-muted-foreground">
           {item.providerLabel}: {item.reason}
@@ -136,8 +136,8 @@ function AnsweredLaneRequest(props: {
         icon={<CheckIcon className="size-3.5 text-icon-muted" aria-hidden />}
         label={
           stillAllowed
-            ? gt("Allowed {lane} for this thread", { lane: label })
-            : gt("Revoked {lane} for this thread", { lane: label })
+            ? gt`Allowed ${{ lane: label }} for this thread`
+            : gt`Revoked ${{ lane: label }} for this thread`
         }
         trailing={
           stillAllowed && canAnswer ? (
@@ -152,10 +152,10 @@ function AnsweredLaneRequest(props: {
 
   const status =
     item.laneStatus === "allowed_task"
-      ? { icon: CheckIcon, label: gt("Allowed {lane} for this task", { lane: label }) }
+      ? { icon: CheckIcon, label: gt`Allowed ${{ lane: label }} for this task` }
       : item.laneStatus === "denied"
-        ? { icon: XIcon, label: gt("Denied {lane}", { lane: label }) }
-        : { icon: MinusIcon, label: gt("Cancelled request for {lane}", { lane: label }) };
+        ? { icon: XIcon, label: gt`Denied ${{ lane: label }}` }
+        : { icon: MinusIcon, label: gt`Cancelled request for ${{ lane: label }}` };
   return (
     <WorkLogRow
       data-v2-item-type={item.type}

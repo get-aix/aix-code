@@ -140,11 +140,11 @@ So review the sync commit by commit, not by diffstat:
 
 ## 6. UI, i18n, and the local toolchain
 
-- Wrap every user-facing fork string in the project's i18n helpers (`<T>`, `gt()`, `m(msg())`).
-  Translate each new key into all nine non-English locales in
+- Wrap every user-facing fork string in the project's i18n helpers (`<T>`, ``gt`…` ``, ``msg`…` ``; GT v12 accepts only tagged templates).
+  Translate each new key into all ten non-English locales in
   [`apps/web/src/i18n/translations/`](../../apps/web/src/i18n/translations/) and
   [`apps/mobile/src/i18n/translations/`](../../apps/mobile/src/i18n/translations/): `de`, `es`, `fr`,
-  `ja`, `ko`, `pt-BR`, `ru`, `sv`, and `zh`. Do not commit English text as a translation. Check that
+  `ja`, `ko`, `pl`, `pt-BR`, `ru`, `sv`, and `zh`. Do not commit English text as a translation. Check that
   placeholders and their order match the English string. Then run `vp run i18n:generate` and
   `vp run i18n:check`; see [AGENTS.md](../../AGENTS.md#hit-every-surface).
 - Use the repo-pinned `./node_modules/.bin/vp`. A global `vp` can be a different version and produce

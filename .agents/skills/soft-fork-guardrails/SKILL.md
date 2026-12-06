@@ -37,8 +37,8 @@ making a change that matches one of the triggers in the description.
   receipt, and must release claimed attachments.
 - **Workflows:** add fork workflows as new files with fork names. Never add an `if:` guard to an
   upstream workflow.
-- **UI copy:** wrap every user-facing string in the i18n helpers (`<T>`, `gt()`, `m(msg())`). Add
-  the key to all nine non-English locales in `apps/web/src/i18n/translations/` and
+- **UI copy:** wrap every user-facing string in the i18n helpers (`<T>`, ``gt`…` ``, ``msg`…` ``; GT v12 accepts only tagged templates). Add
+  the key to all ten non-English locales in `apps/web/src/i18n/translations/` and
   `apps/mobile/src/i18n/translations/`, with placeholders in the same order as English. Never commit
   English text into a non-English catalog.
 - **Collation:** keep the fixed `"en"` locale in `ModelCatalog.ts`.

@@ -165,6 +165,8 @@ export function aixDesiredInstances(
         displayName: `${profile.label} · ${driverLabel(driver)}`,
         aixProfileLabel: profile.label,
         enabled: true,
+        // aix instances read only their own isolated data roots, so the fork grants usage access.
+        usageAccess: "allowed",
         environment: [{ name: AIX_PROFILE_VARIABLE, value: profile.name, sensitive: false }],
         config: {
           aixProfile: profile.name,
@@ -291,10 +293,16 @@ export function planAixInstanceSync(input: {
     const next = {
       ...want,
       ...(existing.accentColor === undefined ? {} : { accentColor: existing.accentColor }),
+      ...(existing.usageAccess === undefined ? {} : { usageAccess: existing.usageAccess }),
       ...(nextEnabled === undefined ? {} : { enabled: nextEnabled }),
       config: withoutSyncDisabledMarker(want.config),
     };
-    if (sameOwnedFields(existing, next) && !wasDisabledBySync(existing)) continue;
+    if (
+      sameOwnedFields(existing, next) &&
+      !wasDisabledBySync(existing) &&
+      existing.usageAccess !== undefined
+    )
+      continue;
     mutations.push({ operation: "upsert", instanceId, instance: next });
   }
 

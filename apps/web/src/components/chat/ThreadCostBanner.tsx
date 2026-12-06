@@ -43,16 +43,16 @@ function ThreadCostBannerBody({
     return (
       <p className="text-xs text-muted-foreground">
         {cost.isSuccess
-          ? gt("Cost is not available for this thread.")
-          : (cost.error ?? gt("Calculating cost…"))}
+          ? gt`Cost is not available for this thread.`
+          : (cost.error ?? gt`Calculating cost…`)}
       </p>
     );
   }
   const summary = cost.data;
   return (
     <div className="space-y-0.5 text-xs">
-      <CostRow label={gt("Total")} costUsd={summary.totalCostUsd} />
-      <CostRow label={gt("Main thread")} costUsd={summary.mainThreadCostUsd} className="pl-4" />
+      <CostRow label={gt`Total`} costUsd={summary.totalCostUsd} />
+      <CostRow label={gt`Main thread`} costUsd={summary.mainThreadCostUsd} className="pl-4" />
       {summary.subagents.map((subagent) => (
         <CostRow
           key={subagent.threadId}

@@ -73,7 +73,7 @@ export function ComposerLaneRows(props: {
         <div key={lane} className="flex w-full items-center justify-between gap-2">
           <span className="truncate text-foreground">
             {laneLabel(lane, profileLabels, m)}
-            {lane === home ? ` · ${gt("project key")}` : null}
+            {lane === home ? ` · ${gt`project key`}` : null}
           </span>
           {lane === home ? null : (
             <Button

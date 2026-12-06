@@ -25,10 +25,10 @@ export function ComposerThreadCost({
     <View className="overflow-hidden rounded-[20px] border-continuous bg-card">
       <View className="flex-row items-center justify-between gap-3 px-4 pt-3">
         <Text numberOfLines={1} className="min-w-0 flex-1 text-sm font-semibold text-foreground">
-          {gt("Thread cost")}
+          {gt`Thread cost`}
         </Text>
         <Pressable
-          accessibilityLabel={gt("Dismiss thread cost")}
+          accessibilityLabel={gt`Dismiss thread cost`}
           accessibilityRole="button"
           hitSlop={12}
           onPress={onClose}
@@ -46,8 +46,8 @@ export function ComposerThreadCost({
         <View className="gap-1 px-4 pb-3 pt-2">
           {summary !== null && summary !== undefined ? (
             <>
-              <CostLine label={gt("Total")} costUsd={summary.totalCostUsd} />
-              <CostLine label={gt("Main thread")} costUsd={summary.mainThreadCostUsd} indent />
+              <CostLine label={gt`Total`} costUsd={summary.totalCostUsd} />
+              <CostLine label={gt`Main thread`} costUsd={summary.mainThreadCostUsd} indent />
               {summary.subagents.map((subagent) => (
                 <CostLine
                   key={subagent.threadId}
@@ -60,8 +60,8 @@ export function ComposerThreadCost({
           ) : (
             <Text className="text-xs text-foreground-muted">
               {cost.isSuccess
-                ? gt("Cost is not available for this thread.")
-                : (cost.error ?? gt("Calculating cost…"))}
+                ? gt`Cost is not available for this thread.`
+                : (cost.error ?? gt`Calculating cost…`)}
             </Text>
           )}
         </View>

@@ -48,5 +48,5 @@ export function laneLabel(
 ): string {
   if (lane === "personal") return resolve(msg("Personal"));
   const profile = lane.slice("aix:".length);
-  return resolve(msg("Work · {profile}", { profile: profileLabels?.get(profile) ?? profile }));
+  return resolve(msg`Work · ${{ profile: profileLabels?.get(profile) ?? profile }}`);
 }

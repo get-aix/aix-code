@@ -50,9 +50,9 @@ export function catalogMetadataRows(
   const price = (value: number | undefined) =>
     value === undefined
       ? unknown
-      : resolve(msg("{price} / 1M tokens", { price: usdPerMillion.format(value) }));
+      : resolve(msg`${{ price: usdPerMillion.format(value) }} / 1M tokens`);
   const tokens = (value: number) =>
-    resolve(msg("{count} tokens", { count: formatContextWindowTokens(value) }));
+    resolve(msg`${{ count: formatContextWindowTokens(value) }} tokens`);
   const efforts = metadata?.reasoning?.efforts;
   return [
     { label: resolve(msg("Family")), value: metadata?.family ?? unknown },
