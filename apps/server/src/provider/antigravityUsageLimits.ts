@@ -1,8 +1,4 @@
-import type {
-  AntigravitySettings,
-  ServerProviderUsageLimits,
-  ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+import type { ServerProviderUsageLimits, ServerProviderUsageWindow } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import * as DateTime from "effect/DateTime";
@@ -25,6 +21,7 @@ import {
 import {
   antigravityUsageEnvironment,
   resolveAntigravityCaBundle,
+  type AntigravityEffectiveAuthMethod,
 } from "./antigravityAuthSupport.ts";
 import type { AntigravityInstallationError } from "./AntigravityInstallation.ts";
 
@@ -113,7 +110,7 @@ function antigravityUsageOutputToLimits(
 
 export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(function* (input: {
   readonly profileDirectory: string;
-  readonly authMethod: AntigravitySettings["authMethod"];
+  readonly authMethod: AntigravityEffectiveAuthMethod;
   readonly environment: NodeJS.ProcessEnv;
   /** The executable sessions use, held for the duration of the read. */
   readonly executable: Effect.Effect<

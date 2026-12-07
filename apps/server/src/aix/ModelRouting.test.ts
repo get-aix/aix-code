@@ -51,6 +51,26 @@ it("sends other chat models to OpenCode", () => {
   );
 });
 
+it("sends only the three Antigravity Gemini models to Antigravity on the chat route", () => {
+  expect(
+    ["gemini-4-neon", "gemini-4-carbon", "gemini-4-hydrogen", "google/gemini-4-neon"].map((id) =>
+      outcome(route(id, "litellm-openai-chat")),
+    ),
+  ).toEqual(Array(4).fill("antigravity"));
+  expect(
+    ["gemini-4-argon", "gemini-3.8-flash", "gemini-3.5-flash", "google/gemma-4-31b-it"].map((id) =>
+      outcome(route(id, "litellm-openai-chat")),
+    ),
+  ).toEqual(Array(4).fill("opencode"));
+  expect(outcome(route("gemini-4-neon*", "litellm-openai-chat"))).toBe("opencode");
+  expect(outcome(route("gemini-4-neon", "litellm-anthropic-messages"))).toBe(
+    "unroutable:no-native-agent",
+  );
+  expect(outcome(route("gemini-4-neon", "anthropic-direct-messages"))).toBe(
+    "unroutable:claude-direct-only",
+  );
+});
+
 it("keeps the native Anthropic profile Claude-only with no OpenCode or Codex fallback", () => {
   expect(
     ["gpt-6.1-sol", "google/gemma-4-31b-it", "claude-opus-5-5*"].map((id) =>

@@ -48,6 +48,7 @@ import {
 const CODEX = ProviderDriverKind.make("codex");
 const CLAUDE_CODE = ProviderDriverKind.make("claudeAgent");
 const OPENCODE = ProviderDriverKind.make("opencode");
+const ANTIGRAVITY = ProviderDriverKind.make("antigravity");
 const SENTINEL_KEY = "sk-aix-sentinel-do-not-persist";
 const decodeCodexSettings = Schema.decodeUnknownSync(CodexSettings);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
@@ -195,6 +196,7 @@ describe("routeAixModels", () => {
       { id: "claude-opus-5-5", displayName: "Claude Opus 5.5" },
       { id: "claude-sonnet-5-5", displayName: "Claude Sonnet 5.5" },
       { id: "gpt-6.1-sol", displayName: "GPT-6.1 Sol" },
+      { id: "gemini-4-neon", displayName: "Gemini 4 Neon" },
     ]);
 
     expect([...routes.keys()]).toEqual([CLAUDE_CODE]);
@@ -307,6 +309,38 @@ describe("aixDesiredInstances", () => {
           { slug: "t3_aix/google/gemma-4-31b-it", name: "Gemma 4 31B IT" },
         ],
       },
+    });
+  });
+
+  it("gives Antigravity its own raw-slug instance and drops those models from OpenCode", () => {
+    const desired = aixDesiredInstances([
+      {
+        name: "work",
+        label: "Work",
+        routes: routeAixModels("litellm", [
+          ...LITELLM_MODELS,
+          { id: "gemini-4-neon", displayName: "Gemini 4 Neon" },
+          { id: "gemini-4-argon", displayName: "Gemini 4 Argon" },
+        ]),
+      },
+    ]);
+
+    expect(desired.get(ProviderInstanceId.make("aix-antigravity-work"))).toMatchObject({
+      driver: ANTIGRAVITY,
+      displayName: "Work · Antigravity",
+      enabled: true,
+      environment: [{ name: "T3_AIX_PROFILE", value: "work", sensitive: false }],
+      config: {
+        aixProfile: "work",
+        customModels: [{ slug: "gemini-4-neon", name: "Gemini 4 Neon" }],
+      },
+    });
+    expect(desired.get(ProviderInstanceId.make("aix-opencode-work"))?.config).toMatchObject({
+      customModels: [
+        { slug: "t3_aix/gpt-oss-120b" },
+        { slug: "t3_aix/google/gemma-4-31b-it" },
+        { slug: "t3_aix/gemini-4-argon" },
+      ],
     });
   });
 
