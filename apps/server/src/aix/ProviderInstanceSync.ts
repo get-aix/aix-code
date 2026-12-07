@@ -32,14 +32,20 @@ import * as AixCatalogCache from "./AixCatalogCache.ts";
 import { type CatalogModel, catalogModels, modelName } from "./ModelCatalog.ts";
 import { type AixModelRoute, routeCatalogModel } from "./ModelRouting.ts";
 
-/** Read by the Codex, Claude, and OpenCode drivers at launch. */
+/** Read by the Codex, Claude, OpenCode, and Antigravity drivers at launch. */
 const AIX_PROFILE_VARIABLE = "T3_AIX_PROFILE";
 const AIX_ENABLED_ENVIRONMENT_VARIABLE = "T3CODE_AIX";
 
 const CODEX = ProviderDriverKind.make("codex");
 const CLAUDE_CODE = ProviderDriverKind.make("claudeAgent");
 const OPENCODE = ProviderDriverKind.make("opencode");
-const SUPPORTED_DRIVERS: ReadonlyArray<ProviderDriverKind> = [CODEX, CLAUDE_CODE, OPENCODE];
+const ANTIGRAVITY = ProviderDriverKind.make("antigravity");
+const SUPPORTED_DRIVERS: ReadonlyArray<ProviderDriverKind> = [
+  CODEX,
+  CLAUDE_CODE,
+  OPENCODE,
+  ANTIGRAVITY,
+];
 
 export interface AixRoutedModel {
   readonly id: string;
@@ -139,6 +145,7 @@ const withoutSyncDisabledMarker = (config: unknown): unknown => {
 const driverLabel = (driver: ProviderDriverKind) => {
   if (driver === CODEX) return "Codex";
   if (driver === OPENCODE) return "OpenCode";
+  if (driver === ANTIGRAVITY) return "Antigravity";
   return "Claude Code";
 };
 

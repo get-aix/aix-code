@@ -16,6 +16,7 @@ import {
   ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE,
   type AntigravityAuthConfig,
   type AntigravityProfile,
+  antigravityAuthConfigIssue,
   buildAntigravityAcpSpawnInput,
   isAntigravitySignInRequiredError,
   makeAntigravityStderrHandler,
@@ -145,6 +146,33 @@ describe("Antigravity process environment", () => {
       spawnFor({ authMethod: "oauth-personal", apiKey: "", gcpProject: "", gcpLocation: "" })
         .SSH_CONNECTION,
     ).toBe("127.0.0.1 0 127.0.0.1 0");
+  });
+
+  it("gateway mode needs no local key and never passes one to agy", () => {
+    const gatewayAuth: AntigravityAuthConfig = {
+      authMethod: "gemini-api-key",
+      apiKey: "sk-test",
+      gcpProject: "",
+      gcpLocation: "",
+      gateway: true,
+    };
+    expect(antigravityAuthConfigIssue({ ...gatewayAuth, apiKey: "" })).toBeNull();
+
+    const env =
+      buildAntigravityAcpSpawnInput({
+        installation: { executablePath: "/usr/bin/agy" },
+        profile,
+        cwd: "/project",
+        baseEnv: {
+          PATH: "/usr/bin",
+          AGY_LLM_GATEWAY_URL: "https://gw.example.test",
+        },
+        auth: gatewayAuth,
+      }).env ?? {};
+    expect(env.GEMINI_API_KEY).toBeUndefined();
+    expect(env.GOOGLE_API_KEY).toBeUndefined();
+    expect(env.SSH_CONNECTION).toBeUndefined();
+    expect(env.AGY_LLM_GATEWAY_URL).toBe("https://gw.example.test");
   });
 });
 
@@ -573,6 +601,20 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       yield* prepareAntigravityProfile({ profileDirectory: temporaryDirectory });
       expect(decodeJson(yield* fs.readFileString(settingsPath))).toEqual({
         auth: { type: "oauth-personal" },
+      });
+
+      yield* prepareAntigravityProfile({
+        profileDirectory: temporaryDirectory,
+        auth: {
+          authMethod: "gemini-api-key",
+          apiKey: "",
+          gcpProject: "",
+          gcpLocation: "",
+          gateway: true,
+        },
+      });
+      expect(decodeJson(yield* fs.readFileString(settingsPath))).toEqual({
+        auth: { type: "gateway" },
       });
     }),
   );

@@ -26,7 +26,7 @@
 **aix Code** is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code), the fast,
 open-source interface for running coding agents on your machine from desktop, web, or mobile. It
 wires T3 Code directly into [aix](https://github.com/get-aix/aix): every
-API-key profile in aix automatically shows up as Claude Code, Codex, and OpenCode agents—complete
+API-key profile in aix automatically shows up as Claude Code, Codex, OpenCode, and (for Gemini 4 Neon, Carbon, and Hydrogen) Antigravity agents—complete
 with gateway model catalogs, pricing, dollar budgets, per-thread cost breakdowns, and a
 **Personal / Work** boundary that keeps work keys and spend strictly separated from your personal
 subscriptions.
@@ -41,7 +41,7 @@ much budget is left—while your personal Claude or ChatGPT login sits right nex
 aix Code brings the whole workflow into one app:
 
 ```
-aix profile → gateway catalog & budgets → Claude Code / Codex / OpenCode → your thread
+aix profile → gateway catalog & budgets → Claude Code / Codex / OpenCode / Antigravity → your thread
 ```
 
 ## How it looks in practice
@@ -76,10 +76,11 @@ Claude and ChatGPT sign-ins instead.
 ## What's included
 
 - **aix profiles as native agents:** every API-key profile becomes `Acme · Claude Code`,
-  `Acme · Codex`, and `Acme · OpenCode`. Keys never leave the server, and `T3CODE_AIX=0` opts out
-  cleanly.
+  `Acme · Codex`, and `Acme · OpenCode`, plus `Acme · Antigravity` when its gateway serves Gemini 4 Neon,
+  Carbon, or Hydrogen. Keys never leave the server, and `T3CODE_AIX=0` opts out cleanly.
 - **Smart model routing, zero silent fallbacks:** Claude models go to Claude Code, GPT models go to
-  Codex, and `gpt-oss`, Gemma, Qwen, and other chat models go to OpenCode. Non-chat models are
+  Codex, Gemini 4 Neon, Carbon, and Hydrogen go to Antigravity, and `gpt-oss`, Gemma, Qwen, and other
+  chat models go to OpenCode. Non-chat models are
   filtered out, and if a model fails, aix Code tells you instead of silently swapping models.
 - **Rich model details & Free badges:** inspect family, context window, max output, input/output
   pricing, and reasoning levels directly from the picker. Catalogs refresh daily and on demand.
@@ -198,7 +199,7 @@ providers, but without the Personal/Work switch or model details.
 ## aix profiles
 
 Every API-key profile in aix becomes ready-to-use agents in aix Code. A profile labeled **Acme**
-becomes **Acme · Claude Code**, **Acme · Codex**, and **Acme · OpenCode**. They appear in Work
+becomes **Acme · Claude Code**, **Acme · Codex**, and **Acme · OpenCode**, plus **Acme · Antigravity** when the gateway serves Gemini 4 Neon, Carbon, or Hydrogen. They appear in Work
 projects with their gateway model catalogs, prices, and budgets, all read directly from aix.
 
 - **Setup:** install [aix](https://github.com/get-aix/aix#installation) on the machine running the aix Code
@@ -212,7 +213,7 @@ projects with their gateway model catalogs, prices, and budgets, all read direct
   button shows the family, context window, max output, prices per million tokens, reasoning levels,
   and the exact model ID.
 - **Routing:** Claude models run in Claude Code, and GPT models from a LiteLLM gateway run in Codex.
-  `gpt-oss` and other chat models (Gemma, Qwen, Llama) run in OpenCode, which aix Code configures for each
+  Gemini 4 Neon, Carbon, and Hydrogen run in Antigravity, which needs no Google sign-in. `gpt-oss` and other chat models (Gemma, Qwen, Llama, other Gemini models) run in OpenCode, which aix Code configures for each
   profile with no separate login. A direct Anthropic API profile offers Claude models only. Embedding, image, audio, and wildcard routes are hidden. If a model or profile fails, the
   turn shows an error. aix Code never swaps models or agents silently.
 - **Catalogs and keys:** aix Code loads catalogs at startup and refreshes them daily. Press **Refresh** in

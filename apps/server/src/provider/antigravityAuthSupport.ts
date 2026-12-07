@@ -95,6 +95,24 @@ export interface AntigravityAuthConfig {
   readonly apiKey: string;
   readonly gcpProject: string;
   readonly gcpLocation: string;
+  /** Set when the instance environment points agy at an enterprise model gateway. */
+  readonly gateway?: boolean;
+}
+
+/** Google's enterprise model gateway, configured through `AGY_LLM_GATEWAY_*` variables. */
+export const ANTIGRAVITY_GATEWAY_AUTH = "gateway";
+export type AntigravityEffectiveAuthMethod =
+  | AntigravityAuthMethod
+  | typeof ANTIGRAVITY_GATEWAY_AUTH;
+
+export function antigravityUsesGateway(environment: NodeJS.ProcessEnv): boolean {
+  return (environment.AGY_LLM_GATEWAY_URL ?? "").trim().length > 0;
+}
+
+export function antigravityEffectiveAuthMethod(
+  auth: AntigravityAuthConfig,
+): AntigravityEffectiveAuthMethod {
+  return auth.gateway === true ? ANTIGRAVITY_GATEWAY_AUTH : auth.authMethod;
 }
 
 const ANTIGRAVITY_PERSONAL_AUTH: AntigravityAuthConfig = {
@@ -104,12 +122,14 @@ const ANTIGRAVITY_PERSONAL_AUTH: AntigravityAuthConfig = {
   gcpLocation: "",
 };
 
-export function antigravityAuthUsesBrowser(authMethod: AntigravityAuthMethod): boolean {
+export function antigravityAuthUsesBrowser(authMethod: AntigravityEffectiveAuthMethod): boolean {
   return authMethod === "oauth-personal" || authMethod === "oauth-business";
 }
 
-export function antigravityAuthLabel(authMethod: AntigravityAuthMethod): string {
+export function antigravityAuthLabel(authMethod: AntigravityEffectiveAuthMethod): string {
   switch (authMethod) {
+    case ANTIGRAVITY_GATEWAY_AUTH:
+      return "Enterprise gateway";
     case "oauth-personal":
       return "Google account";
     case "oauth-business":
@@ -122,6 +142,7 @@ export function antigravityAuthLabel(authMethod: AntigravityAuthMethod): string 
 }
 
 export function antigravityAuthConfigIssue(auth: AntigravityAuthConfig): string | null {
+  if (auth.gateway === true) return null;
   switch (auth.authMethod) {
     case "oauth-personal":
       return null;
@@ -148,7 +169,7 @@ function antigravityProfileSettings(auth: AntigravityAuthConfig): string {
     ...(auth.gcpLocation ? { location: auth.gcpLocation } : {}),
   };
   return `${encodeProfileSettings({
-    auth: { type: auth.authMethod },
+    auth: { type: antigravityEffectiveAuthMethod(auth) },
     ...(Object.keys(gcp).length > 0 ? { gcp } : {}),
   })}\n`;
 }
@@ -210,11 +231,13 @@ function antigravityEnvironment(
   }
   // Put the GCP pair in settings.json because GOOGLE_API_KEY takes precedence in the environment.
   const credential =
-    auth.authMethod === "gemini-api-key" && auth.apiKey
-      ? { GEMINI_API_KEY: auth.apiKey }
-      : auth.authMethod === "agent-platform" && auth.apiKey
-        ? { GOOGLE_API_KEY: auth.apiKey }
-        : {};
+    auth.gateway === true
+      ? {}
+      : auth.authMethod === "gemini-api-key" && auth.apiKey
+        ? { GEMINI_API_KEY: auth.apiKey }
+        : auth.authMethod === "agent-platform" && auth.apiKey
+          ? { GOOGLE_API_KEY: auth.apiKey }
+          : {};
   return {
     ...environment,
     ...credential,
@@ -225,7 +248,7 @@ function antigravityEnvironment(
       : {}),
     // The 1.5 CLI ignores AGY_ACP_FORCE_FILE_STORAGE and keeps Google sign-ins in one OS keyring
     // entry for every profile, unless it believes it runs over SSH. Sign-in then uses `--login`.
-    ...(auth.authMethod === "oauth-personal"
+    ...(antigravityEffectiveAuthMethod(auth) === "oauth-personal"
       ? { SSH_CONNECTION: baseEnv.SSH_CONNECTION || "127.0.0.1 0 127.0.0.1 0" }
       : {}),
     GEMINI_HOME: profile.geminiHome,

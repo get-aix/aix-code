@@ -34,6 +34,14 @@ export type AixModelRouting =
 const CODEX = ProviderDriverKind.make("codex");
 const CLAUDE_CODE = ProviderDriverKind.make("claudeAgent");
 const OPENCODE = ProviderDriverKind.make("opencode");
+const ANTIGRAVITY = ProviderDriverKind.make("antigravity");
+
+// The Gemini models the official Antigravity CLI ships, minus Flash and Argon.
+const ANTIGRAVITY_MODELS: ReadonlySet<string> = new Set([
+  "gemini-4-neon",
+  "gemini-4-carbon",
+  "gemini-4-hydrogen",
+]);
 
 type AgentChoice =
   | { readonly driverKind: ProviderDriverKind }
@@ -54,7 +62,9 @@ function agentFor(id: string, routeKind: AixModelRoute): AgentChoice {
         ? { driverKind: CODEX }
         : { reason: "no-native-agent" };
     case "litellm-openai-chat":
-      return { driverKind: OPENCODE };
+      return concrete && ANTIGRAVITY_MODELS.has(name)
+        ? { driverKind: ANTIGRAVITY }
+        : { driverKind: OPENCODE };
     default:
       return { reason: "route-unknown" };
   }
