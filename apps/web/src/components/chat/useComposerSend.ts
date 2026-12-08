@@ -78,6 +78,7 @@ import {
   encodeComposerContextFragment,
 } from "@t3tools/shared/composerContextClipboard";
 import { newMessageId, newThreadId } from "~/lib/utils";
+import { planAdvanceToNextThread } from "../../advanceToNextThread";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { readPendingWorkspaceDefault } from "../../lib/draftWorkspaceDefaults";
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -1084,11 +1085,13 @@ Sending adds ${{ lanes: names }} to this thread. Cancel keeps your message.`,
       sendInFlightRef.current = true;
       const status = await refreshLocalStatus({
         environmentId,
-        input: { cwd: activeProject.workspaceRoot },
+        input: { cwd: activeProject.workspaceRoot, omitResult: false },
       }).finally(() => {
         sendInFlightRef.current = false;
       });
-      if (status._tag === "Success" && !status.value.isRepo) projectIsGitRepo = false;
+      if (status._tag === "Success" && !("omitted" in status.value) && !status.value.isRepo) {
+        projectIsGitRepo = false;
+      }
       if (
         composerDraftContentChanged(
           draftBeforeStatus,
@@ -1607,6 +1610,12 @@ Sending adds ${{ lanes: names }} to this thread. Cancel keeps your message.`,
       failure = turnAttachmentsResult;
     }
 
+    // Snapshot the next thread now; starting a turn can move this thread in the list.
+    const advanceToNextThread =
+      submissionIntent === "next" && !isLocalDraftThread
+        ? (planAdvanceToNextThread(scopeThreadRef(environmentId, threadIdForSend)) ??
+          handleNewThreadInActiveProject)
+        : null;
     if (failure === null && compactBeforeSend) {
       const compactResult = await startThreadTurn({
         environmentId,
@@ -1651,7 +1660,12 @@ Sending adds ${{ lanes: names }} to this thread. Cancel keeps your message.`,
                         : {}),
                     },
                   }
-                : {}),
+                : {
+                    existingThread: {
+                      projectId: activeProject.id,
+                      title: activeThread.title,
+                    },
+                  }),
               ...(baseBranchForWorktree
                 ? {
                     prepareWorktree: {
@@ -1778,11 +1792,9 @@ Sending adds ${{ lanes: names }} to this thread. Cancel keeps your message.`,
               },
             });
           }
-        } else if (
-          submissionIntent === "background" &&
-          currentRouteThreadKeyRef.current === routeThreadKey
-        ) {
-          handleNewThreadInActiveProject();
+        } else if (currentRouteThreadKeyRef.current === routeThreadKey) {
+          if (submissionIntent === "background") handleNewThreadInActiveProject();
+          else advanceToNextThread?.();
         }
         void recordPromptSent(environmentId);
       }

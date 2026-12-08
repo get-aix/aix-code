@@ -138,6 +138,7 @@ export function resolveUsageLimitsAfterProbe(input: {
     !published.unavailable &&
     !probed.unavailable &&
     published.profileName === probed.profileName &&
+    !probed.needsUsageAccess &&
     Date.parse(published.checkedAt) > Date.parse(probed.checkedAt)
   ) {
     return { ...probed, checkedAt: published.checkedAt, windows: published.windows };

@@ -45,6 +45,7 @@ const usdPerMillion = new Intl.NumberFormat("en-US", {
 export function catalogMetadataRows(
   metadata: ServerProvider["models"][number]["catalogMetadata"],
   resolve: MessageResolver = m,
+  locale: string | undefined = undefined,
 ): ReadonlyArray<{ readonly label: string; readonly value: string }> {
   const unknown = resolve(msg("Unknown"));
   const price = (value: number | undefined) =>
@@ -52,7 +53,7 @@ export function catalogMetadataRows(
       ? unknown
       : resolve(msg`${{ price: usdPerMillion.format(value) }} / 1M tokens`);
   const tokens = (value: number) =>
-    resolve(msg`${{ count: formatContextWindowTokens(value) }} tokens`);
+    resolve(msg`${{ count: formatContextWindowTokens(value, locale) }} tokens`);
   const efforts = metadata?.reasoning?.efforts;
   return [
     { label: resolve(msg("Family")), value: metadata?.family ?? unknown },

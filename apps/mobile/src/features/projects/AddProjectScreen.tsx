@@ -138,13 +138,31 @@ interface EnvironmentOption {
   readonly ghqCloneLayout: boolean;
   readonly offeredSourceControlProviders: OfferedSourceControlProviders | undefined;
   readonly projectScopeCapabilities: Pick<ExecutionEnvironmentCapabilities, "projectScope"> | null;
+  readonly isPinned: boolean;
 }
+
+const environmentBaseOrder = Order.mapInput(
+  Order.Struct({
+    label: Order.String,
+    environmentId: Order.String,
+  }),
+  (environment: EnvironmentOption) => ({
+    label: environment.label,
+    environmentId: String(environment.environmentId),
+  }),
+);
 
 const environmentOptionOrder = Order.mapInput(
   Order.Struct({
+    pinnedRank: Order.Number,
     label: Order.String,
+    environmentId: Order.String,
   }),
-  (environment: EnvironmentOption) => ({ label: environment.label }),
+  (environment: EnvironmentOption) => ({
+    pinnedRank: environment.isPinned ? 0 : 1,
+    label: environment.label,
+    environmentId: String(environment.environmentId),
+  }),
 );
 
 function platformFromOs(os: string | null | undefined): string {
@@ -489,6 +507,7 @@ function useEnvironmentOptions(
         ghqCloneLayout: config?.settings.ghqCloneLayout === true,
         offeredSourceControlProviders: config?.settings.offeredSourceControlProviders,
         projectScopeCapabilities: config?.environment.capabilities ?? null,
+        isPinned: runtime?.isPinned ?? false,
       };
     });
     return Arr.sort(
@@ -517,9 +536,12 @@ function useSelectedEnvironment(requestedEnvironmentId: EnvironmentId | null): {
   const environmentOptions = useEnvironmentOptions(selectedEnvironmentId);
   const selectedEnvironment =
     environmentOptions.find((environment) => environment.environmentId === selectedEnvironmentId) ??
-    environmentOptions.find((environment) =>
-      canCreateProjectInEnvironment(environment.connectionState),
-    ) ??
+    Arr.sort(
+      environmentOptions.filter((environment) =>
+        canCreateProjectInEnvironment(environment.connectionState),
+      ),
+      environmentBaseOrder,
+    )[0] ??
     null;
 
   return {
