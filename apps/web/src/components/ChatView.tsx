@@ -104,6 +104,7 @@ import {
   RuntimeMode,
 } from "@t3tools/contracts";
 import {
+  aixStartRetrySelection,
   canResumeThread,
   deriveProviderSubagentStatus,
   deriveProviderExtensionStatuses,
@@ -1066,6 +1067,7 @@ export default function ChatView(props: ChatViewProps) {
     !isServerThread || serverProjection === null
       ? null
       : deriveResumableRunId(serverProjection, serverRuntime);
+  const aixRetrySelection = aixStartRetrySelection(serverProjection, resumableRunId);
   const canResume =
     serverProjection !== null &&
     canResumeThread(serverProjection, resumableRunId, hasHeldQueuedRuns);
@@ -3374,6 +3376,7 @@ export default function ChatView(props: ChatViewProps) {
     currentRouteThreadKeyRef,
     activeThread,
     resumableRunId,
+    aixRetrySelection,
     hasHeldQueuedRuns,
     canResume: canResume && missingWorkspace === null,
     isSendBusy,
@@ -3982,6 +3985,11 @@ export default function ChatView(props: ChatViewProps) {
                 threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorCode ?? null) : null
               }
               threadErrorBannerKey={threadErrorBannerKey}
+              onRetryAixStart={
+                aixRetrySelection && canResume && canOperateThread && !isResuming && !isSendBusy
+                  ? onComposerResumeStable
+                  : undefined
+              }
               setThreadError={setThreadError}
               setThreadErrorBannerDismissTick={setThreadErrorBannerDismissTick}
             />

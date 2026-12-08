@@ -247,3 +247,35 @@ it.effect("redacts expired or malformed profile output", () =>
     assert.equal(JSON.stringify(expired).includes(sentinelA), false);
   }),
 );
+
+it.effect("distinguishes known Work profile failures without exposing CLI diagnostics", () =>
+  Effect.gen(function* () {
+    for (const [code, reason, guidance] of [
+      ["secret_unavailable", "secret-unavailable", "could not load the selected Work key"],
+      ["profile_not_found", "profile-not-found", "no longer exists"],
+      ["config_not_found", "config-not-found", "No AIX configuration"],
+      ["arbitrary", "configuration-unavailable", "could not validate the Work profile"],
+    ] as const) {
+      const result = yield* Effect.result(
+        withAix(
+          resolveCodexAixLaunch({
+            environment: { T3_AIX_PROFILE: "work", OPENAI_API_KEY: sentinelB },
+            launchArgs: "",
+          }),
+          () => ({
+            stdout: "",
+            code: 3,
+            stderr: JSON.stringify({ error: { code, category: "secret", message: sentinelA } }),
+          }),
+        ),
+      );
+      assert.equal(result._tag, "Failure");
+      if (result._tag === "Failure") {
+        assert.equal(result.failure.reason, reason);
+        assert.include(result.failure.message, guidance);
+        assert.notInclude(JSON.stringify(result), sentinelA);
+        assert.notInclude(JSON.stringify(result), sentinelB);
+      }
+    }
+  }),
+);

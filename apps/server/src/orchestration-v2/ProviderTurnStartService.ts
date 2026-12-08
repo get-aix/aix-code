@@ -1,3 +1,5 @@
+import { AIX_CODEX_START_FAILURE } from "@t3tools/shared/orchestrationV2ThreadError";
+import { CodexAixLaunchError } from "../provider/CodexAixLaunch.ts";
 import { WORKSPACE_MISSING_ERROR_CODE, missingWorkspaceMessage } from "@t3tools/contracts";
 import { classifyCodexManagedError } from "../provider/CodexManagedErrors.ts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
@@ -244,6 +246,7 @@ function unsettledStoppedProviderTurn(
 export const isProviderTurnStartError = Schema.is(ProviderTurnStartError);
 const isProviderAdapterProtocolError = Schema.is(ProviderAdapter.ProviderAdapterProtocolError);
 const isProviderAdapterTurnStartError = Schema.is(ProviderAdapter.ProviderAdapterTurnStartError);
+const isCodexAixLaunchError = Schema.is(CodexAixLaunchError);
 const isProviderAdapterOpenSessionError = Schema.is(
   ProviderAdapter.ProviderAdapterOpenSessionError,
 );
@@ -842,6 +845,7 @@ export const layer: Layer.Layer<
           readonly error: Error;
           readonly message?: string;
           readonly code?: string;
+          readonly retryable?: boolean;
         }) {
           yield* settleRunBeforeStart({
             run,
@@ -861,6 +865,7 @@ export const layer: Layer.Layer<
                 message: failed.message ?? startFailureMessage(failed.error),
                 class: "provider_error",
                 code: failed.code,
+                ...(failed.retryable === true ? { retryable: true } : {}),
               }),
             },
           });
@@ -1229,15 +1234,33 @@ export const layer: Layer.Layer<
           "cause" in failure &&
           isProviderAdapterOpenSessionError(failure.cause) &&
           failure.cause.requiresSignIn === true;
+        const adapterCause = "cause" in failure ? failure.cause : undefined;
+        const aixLaunchError =
+          isProviderAdapterOpenSessionError(adapterCause) &&
+          isCodexAixLaunchError(adapterCause.cause)
+            ? adapterCause.cause
+            : null;
         const workspaceMissing = failure._tag === "ProviderWorkspaceMissingError";
-        if (input.willRetry === true && !requiresSignIn && !workspaceMissing) return yield* failure;
+        if (
+          input.willRetry === true &&
+          !requiresSignIn &&
+          !workspaceMissing &&
+          aixLaunchError === null
+        )
+          return yield* failure;
         yield* settleStartFailure({
           signal: "provider-session-open-failure",
-          title: "Provider session failed to open",
+          title:
+            aixLaunchError === null
+              ? "Provider session failed to open"
+              : "AIX Work turn did not start",
           error: failure,
           ...(workspaceMissing
             ? { code: WORKSPACE_MISSING_ERROR_CODE, message: failure.message }
             : {}),
+          ...(aixLaunchError === null
+            ? {}
+            : { message: aixLaunchError.message, code: AIX_CODEX_START_FAILURE, retryable: true }),
         });
         return;
       }

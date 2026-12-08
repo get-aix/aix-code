@@ -17,6 +17,7 @@ import {
   isDetailBehindShell,
 } from "@t3tools/client-runtime/state/thread-activity-announcement";
 import {
+  aixStartRetrySelection,
   canResumeThread,
   deriveProviderSubagentStatus,
   deriveProviderExtensionStatuses,
@@ -1085,6 +1086,10 @@ export function useThreadComposerState(input: {
     canSteerActiveTurn,
     queueHeld,
     resumableRunId,
+    aixRetrySelection: aixStartRetrySelection(
+      selectedThreadProjection?.projection ?? null,
+      resumableRunId,
+    ),
     canResume,
     queuedRunEdit,
     isSavingQueuedEdit,

@@ -158,3 +158,8 @@ If you switch while a turn is running, the new selection takes effect on your ne
 - **A turn fails right away:** the model may have been removed from the gateway or the key may have
   hit its budget cap. Check the error, your key's budget on the [Usage page](./aix-budgets.md), and
   `aix status <profile>`.
+
+- **A Codex Work turn could not start:** the thread can tell you when AIX or its configuration is
+  missing, a Work profile no longer exists, or its key could not be loaded on the server. Fix the
+  issue on the machine running aix Code, then use **Resume** on the failed turn. This reuses the
+  original message, Work profile and model; it does not switch accounts or release held messages.

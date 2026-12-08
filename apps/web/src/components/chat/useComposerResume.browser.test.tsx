@@ -43,15 +43,17 @@ function composerShowing(selectedModelSelection: typeof threadAModel) {
 
 function ResumeButton(props: {
   readonly composerRef: ComposerHandleRef;
+  readonly aixRetrySelection?: typeof threadAModel;
   readonly persistSettings: () => Promise<AtomCommandResult<void, unknown>>;
 }) {
   const { onResume } = useComposerResume({
     environmentId: EnvironmentId.make("environment:test"),
     routeThreadKey: "environment:test:thread:a",
     currentRouteThreadKeyRef: { current: "environment:test:thread:a" },
-    activeThread: { id: threadA } as never,
+    activeThread: { id: threadA, runtimeMode: "full-access", interactionMode: "default" } as never,
     resumableRunId: RunId.make("run:interrupted"),
-    hasHeldQueuedRuns: false,
+    aixRetrySelection: props.aixRetrySelection ?? null,
+    hasHeldQueuedRuns: props.aixRetrySelection !== undefined,
     canResume: true,
     isSendBusy: false,
     isRevertingCheckpoint: false,
@@ -90,4 +92,25 @@ it("continues on the resumed thread's model after the composer moves to another 
     manualContinuationOfRunId: "run:interrupted",
     modelSelection: threadAModel,
   });
+});
+
+it("retries the AIX Work turn without taking the draft selection or saving draft settings", async () => {
+  const { startedTurn } = setup();
+  const persistSettings = vi.fn(async () => AsyncResult.success(undefined));
+  const composerRef: ComposerHandleRef = { current: composerShowing(threadBModel) };
+  await using screen = await render(
+    <ResumeButton
+      composerRef={composerRef}
+      persistSettings={persistSettings}
+      aixRetrySelection={threadAModel}
+    />,
+  );
+  await screen.getByRole("button", { name: "Resume" }).click();
+
+  expect(await startedTurn.promise).toMatchObject({
+    manualContinuationOfRunId: "run:interrupted",
+    modelSelection: threadAModel,
+    message: { text: "", attachments: [] },
+  });
+  expect(persistSettings).not.toHaveBeenCalled();
 });

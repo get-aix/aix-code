@@ -13,6 +13,13 @@ export class CodexAixLaunchError extends Schema.TaggedError<CodexAixLaunchError>
   {
     reason: Schema.Literals([
       "invalid-profile",
+      "aix-not-found",
+      "config-not-found",
+      "profile-not-found",
+      "secret-unavailable",
+      "timeout",
+      "oauth-unsupported",
+      "configuration-unavailable",
       "unsupported-endpoint",
       "launch-conflict",
       "insecure-endpoint",
@@ -21,6 +28,20 @@ export class CodexAixLaunchError extends Schema.TaggedError<CodexAixLaunchError>
 ) {
   override get message(): string {
     switch (this.reason) {
+      case "aix-not-found":
+        return "AIX is not installed or is not on the aix Code server’s PATH. Make AIX available on the host, then resume this turn.";
+      case "config-not-found":
+        return "No AIX configuration was found on the aix Code server. Configure AIX on that host, then resume this turn.";
+      case "profile-not-found":
+        return "The selected Work profile no longer exists on the aix Code server. Restore it, then resume this turn.";
+      case "secret-unavailable":
+        return "The aix Code server could not load the selected Work key. Unlock or restore its configured secret source on that host, then resume this turn.";
+      case "timeout":
+        return "AIX did not finish loading the Work profile in time. Check its secret source on the server if this repeats, then resume this turn.";
+      case "oauth-unsupported":
+        return "This Work profile does not expose a gateway API key to Codex. Restore an API-key profile before resuming.";
+      case "configuration-unavailable":
+        return "AIX could not validate the Work profile on the server. Check the AIX configuration and version on that host, then resume this turn.";
       case "insecure-endpoint":
         return "Codex aix gateway authentication requires HTTPS outside loopback.";
       case "invalid-profile":
@@ -119,7 +140,20 @@ export const resolveCodexAixLaunch = Effect.fn("CodexAixLaunch.resolve")(functio
     Effect.mapError(
       (cause) =>
         new CodexAixLaunchError({
-          reason: cause.reason === "insecure-endpoint" ? "insecure-endpoint" : "invalid-profile",
+          reason: (() => {
+            switch (cause.reason) {
+              case "aix-not-found":
+              case "config-not-found":
+              case "profile-not-found":
+              case "secret-unavailable":
+              case "timeout":
+              case "oauth-unsupported":
+              case "insecure-endpoint":
+                return cause.reason;
+              default:
+                return "configuration-unavailable";
+            }
+          })(),
         }),
     ),
   );

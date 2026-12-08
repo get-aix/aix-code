@@ -1,4 +1,4 @@
-import { EnvironmentId, MessageId, RunId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
@@ -55,6 +55,21 @@ describe("resumeThread", () => {
 
     expect(result).toBe(failure);
     expect(calls.map((call) => call.command)).toEqual(["startTurn"]);
+  });
+
+  it("retries an AIX Work turn on its original selection without releasing held turns", async () => {
+    const { calls, base } = setup();
+    const original = { instanceId: ProviderInstanceId.make("work-key"), model: "original" };
+    await resumeThread({
+      ...base,
+      resumableRunId: runId,
+      queueHeld: true,
+      aixRetrySelection: original,
+      modelSelection: { instanceId: ProviderInstanceId.make("personal"), model: "other" },
+    });
+
+    expect(calls.map((call) => call.command)).toEqual(["startTurn"]);
+    expect(calls[0]?.input).toMatchObject({ modelSelection: original });
   });
 
   it("saves changed modes to the thread before continuing", async () => {

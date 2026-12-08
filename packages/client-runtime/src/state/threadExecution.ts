@@ -1,4 +1,5 @@
 import {
+  isAixCodexStartFailure,
   latestExecutedRun,
   latestRootProviderFailure,
   latestRootProviderFailureItem,
@@ -451,11 +452,17 @@ export function deriveResumableRunId(
   runtime: Pick<ThreadStructureRuntime, "lastErrorClass"> | null,
 ): RunId | null {
   const run = latestExecutedRun(projection.runs);
+  const failure = latestRootProviderFailure(run, projection.turnItems);
+  const aixRecoverable =
+    run?.status === "failed" &&
+    isAixCodexStartFailure(failure) &&
+    unsentManualContinuationSource({ manualContinuationOfRunId: run.id }, projection) !== undefined;
   const resumable =
+    aixRecoverable ||
     run?.status === "interrupted" ||
     (run?.status === "failed" &&
       runtime?.lastErrorClass === "usage_limit" &&
-      latestRootProviderFailure(run, projection.turnItems)?.class === "usage_limit");
+      failure?.class === "usage_limit");
   if (!resumable) return null;
   // Without native resume the server can only resend a message the provider never received.
   if (
@@ -465,6 +472,19 @@ export function deriveResumableRunId(
     return null;
   }
   return run.id;
+}
+
+/** A Work launch retry uses the original selection, not the current composer draft. */
+export function aixStartRetrySelection(
+  projection: Pick<ThreadStructure, "runs" | "turnItems"> | null,
+  runId: RunId | null,
+): ModelSelection | null {
+  if (projection === null || runId === null) return null;
+  const run = projection.runs.find((candidate) => candidate.id === runId) ?? null;
+  return run !== null &&
+    isAixCodexStartFailure(latestRootProviderFailure(run, projection.turnItems))
+    ? run.modelSelection
+    : null;
 }
 
 function runProviderSession(
