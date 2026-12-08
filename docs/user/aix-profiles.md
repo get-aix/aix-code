@@ -3,11 +3,13 @@
 [aix](https://github.com/get-aix/aix) keeps your AI gateway profiles in one place: each profile
 pairs a gateway URL with an API key from your password manager or environment. This fork turns every
 API-key profile in aix into ready-to-use agents in aix Code. For example, an `acme` profile labeled
-**Acme** becomes three providers:
+**Acme** becomes up to four providers:
 
 - **Acme · Claude Code** for Claude models
 - **Acme · Codex** for GPT models
 - **Acme · OpenCode** for every other chat model
+- **Acme · Antigravity** for the Gemini 4 Neon, Carbon, and Hydrogen models, when the gateway serves
+  them
 
 They appear in **Work** projects alongside their gateway model catalogs, pricing, and budgets—all
 read directly from aix.
@@ -49,7 +51,9 @@ aix models live in the **Work** scope so they stay separate from your personal s
 1. Open a thread (or start a new draft) in a Work project.
 2. Open the model picker under the composer.
 3. Choose an aix profile in the picker's footer (for example, **Acme** or **Research Lab**).
-4. Pick an agent tab (**Codex**, **Claude**, or **OpenCode**), then select a model.
+4. Pick an agent tab (**Codex**, **Claude**, **OpenCode**, or **Antigravity**), then select a model.
+   The Antigravity tab appears only when the profile's gateway serves one of the three Gemini 4
+   models Antigravity runs.
 
 <p align="center">
   <img src="../../.github/readme/fork/profile-menu.png" width="600" alt="The model picker's profile menu listing Acme and Research Lab, with OpenCode models including Qwen3 Coder and free models">
@@ -77,14 +81,22 @@ New threads inherit the project's last selection and respect the project's **Wor
 
 T3 routes each gateway model to the agent built for it:
 
-| Model                                            | Agent       |
-| ------------------------------------------------ | ----------- |
-| Claude models (from a gateway or Anthropic API)  | Claude Code |
-| GPT models from a LiteLLM gateway                | Codex       |
-| Open-weight `gpt-oss` models                     | OpenCode    |
-| Other chat models, such as Gemma, Qwen, or Llama | OpenCode    |
+| Model                                                                                      | Agent       |
+| ------------------------------------------------------------------------------------------ | ----------- |
+| Claude models (from a gateway or Anthropic API)                                            | Claude Code |
+| GPT models from a LiteLLM gateway                                                          | Codex       |
+| Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen                                          | Antigravity |
+| Open-weight `gpt-oss` models                                                               | OpenCode    |
+| Other chat models, such as Gemma, Qwen, Llama, or other Gemini models like Flash and Argon | OpenCode    |
 
 - A direct Anthropic API profile offers Claude models only.
+- Antigravity appears only for profiles whose gateway serves at least one of the three Gemini 4
+  models, and it offers just those three. Native Anthropic profiles never get it.
+- Antigravity runs Google's Antigravity CLI (`agy`) against your profile's gateway in enterprise
+  gateway mode. No Google sign-in is needed, and the profile key never leaves the server. It needs
+  Antigravity CLI 1.5.21 or newer, which the managed runtime in **Settings → Providers** installs.
+- Google account features such as the Antigravity quota view don't apply through a gateway. Usage
+  and cost come from the aix gateway budget, as with the other aix agents.
 - T3 configures OpenCode automatically for each aix profile—no separate OpenCode login or config
   file is needed.
 - Embedding, image, audio, and wildcard routes are filtered out.
@@ -96,7 +108,7 @@ different model or agent behind your back.
 ## Manage aix providers in Settings
 
 Open **Settings → Providers**, choose **Work** at the top, and select a profile under **Work
-profile** to inspect its Codex, Claude, and OpenCode instances, connection status, and models. If
+profile** to inspect its Codex, Claude, OpenCode, and Antigravity instances, connection status, and models. If
 you toggle an instance off, T3 remembers that choice across reloads.
 
 <p align="center">

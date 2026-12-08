@@ -75,6 +75,10 @@ The Usage page attributes Codex and Claude usage from Work projects to **Work**,
 to **Personal**. **Cost** and **Tokens** follow the same split. The Personal/Work toggle only
 appears when both scopes have usage.
 
+T3 Code asks before it reads an agent's usage history. aix Code doesn't ask for aix profiles, because
+their usage lives in data folders it created for them. If you turn usage access off for an aix
+profile in its provider settings, aix Code keeps that choice.
+
 ## Keys without a budget
 
 A gateway key without a configured budget (or a direct Anthropic API profile) shows no budget card

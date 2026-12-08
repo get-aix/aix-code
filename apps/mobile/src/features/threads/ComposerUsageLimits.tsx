@@ -45,7 +45,7 @@ export function ComposerUsageLimits({
   const gt = useGT();
   const now = Date.parse(report.createdAt);
   const work = composerWorkUsage(accounts, providerInstanceId);
-  const workGroupName = work?.name ?? gt("Work");
+  const workGroupName = work?.name ?? gt`Work`;
   const workReset = work?.resetsAt;
   const workResetDate = workReset
     ? new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(
@@ -54,7 +54,7 @@ export function ComposerUsageLimits({
     : null;
   const close = (
     <Pressable
-      accessibilityLabel={gt("Dismiss usage limits")}
+      accessibilityLabel={gt`Dismiss usage limits`}
       accessibilityRole="button"
       hitSlop={12}
       onPress={onClose}
@@ -73,8 +73,8 @@ export function ComposerUsageLimits({
               selected={scope}
               onSelect={setRequestedScope}
               options={[
-                { value: "personal", label: gt("Personal") },
-                { value: "work", label: gt("Work") },
+                { value: "personal", label: gt`Personal` },
+                { value: "work", label: gt`Work` },
               ]}
             />
           </View>
@@ -84,11 +84,8 @@ export function ComposerUsageLimits({
             <View className="flex-row items-center justify-between gap-3 px-4 pt-3">
               <Text numberOfLines={1} className="min-w-0 flex-1 text-xs text-foreground-muted">
                 {workResetDate === null
-                  ? gt("{workGroupName} · Work", { workGroupName })
-                  : gt("{workGroupName} · Work · resets {resetDate}", {
-                      workGroupName,
-                      resetDate: workResetDate,
-                    })}
+                  ? gt`${{ workGroupName }} · Work`
+                  : gt`${{ workGroupName }} · Work · resets ${{ resetDate: workResetDate }}`}
               </Text>
               {close}
             </View>

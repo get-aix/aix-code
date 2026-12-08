@@ -71,7 +71,15 @@
               changelog = "https://github.com/get-aix/aix-code/commit/${self.rev or revision}";
             };
             # T3 Connect's public identifiers are compiled into the client and CLI.
-            postPatch = (old.postPatch or "") + ''
+            # Since 0.1.14 the web dev host already defaults to 127.0.0.1, so nixpkgs's
+            # required substitution no longer matches; keep it as a no-op if absent.
+            postPatch =
+              (lib.replaceStrings
+                [ "--replace-fail 'const host = explicitHost || \"localhost\";'" ]
+                [ "--replace-quiet 'const host = explicitHost || \"localhost\";'" ]
+                (old.postPatch or "")
+              )
+              + ''
               cp .env.example .env
             '';
             pnpmDeps = pkgs.fetchPnpmDeps {
@@ -80,7 +88,7 @@
               pnpm = pkgs.pnpm_12;
               inherit (old) pnpmWorkspaces;
               fetcherVersion = 5;
-              hash = "sha256-5ncmrXOIU3sxrB6XaauC/6PPL4YyHaUO62ST1y1O2B8=";
+              hash = "sha256-OOWOuXgI5fEcdAF+SjJnJW5waKB9vMxHHYk1JtesL1o=";
             };
             # Register x-scheme-handler/t3code in the packaged .desktop file
             # so t3code:// sign-in callbacks work out of the box on Linux.

@@ -17,8 +17,8 @@ export function EnvironmentScopeSwitcher(props: { readonly onScopeChange?: () =>
         role="button"
         selected={activeScope}
         options={[
-          { value: "personal", label: gt("Personal") },
-          { value: "work", label: gt("Work") },
+          { value: "personal", label: gt`Personal` },
+          { value: "work", label: gt`Work` },
         ]}
         onSelect={(scope) => {
           if (scope === activeScope) return;

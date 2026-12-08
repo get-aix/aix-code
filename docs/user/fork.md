@@ -8,7 +8,8 @@ T3 Code and adds first-class support
 for company AI gateways through [aix](https://github.com/get-aix/aix):
 
 - **[aix profiles](./aix-profiles.md):** every API-key profile in aix becomes ready-to-use Claude
-  Code, Codex, and OpenCode providers with full model catalogs, pricing, and details.
+  Code, Codex, and OpenCode providers, plus Antigravity when the gateway serves Gemini 4 Neon, Carbon, or Hydrogen,
+  with full model catalogs, pricing, and details.
 - **[Personal and Work](./work-personal.md):** keep work projects on your team's gateway and
   personal projects on your own subscriptions—with project **Work keys** and cross-key approval
   cards when an agent asks to cross boundaries.
@@ -137,8 +138,8 @@ One client can also connect to both an upstream T3 server and a fork server at t
 
 Compared with upstream T3 Code:
 
-- **aix profiles:** API-key profiles from aix become Claude Code, Codex, and OpenCode providers,
-  with catalogs, prices, and budgets read directly from aix (`T3CODE_AIX=0` opts out). See
+- **aix profiles:** API-key profiles from aix become Claude Code, Codex, and OpenCode providers, plus Antigravity for
+  gateways that serve Gemini 4 Neon, Carbon, or Hydrogen, with catalogs, prices, and budgets read directly from aix (`T3CODE_AIX=0` opts out). See
   [aix profiles](./aix-profiles.md).
 - **Model details & Free badges:** family, context window, max output, per-million-token pricing,
   and reasoning levels in the model picker, with daily + on-demand catalog refresh and stale

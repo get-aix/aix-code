@@ -10,7 +10,7 @@ export function EnvironmentScopeSwitcher() {
   return (
     <div className="flex min-w-0 items-center gap-1">
       <ToggleGroup
-        aria-label={gt("Project scope")}
+        aria-label={gt`Project scope`}
         className="min-w-0 flex-1 *:flex-1"
         value={[activeScope]}
         onValueChange={(value) => {

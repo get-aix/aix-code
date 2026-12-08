@@ -31,6 +31,10 @@ function mockHandle(result: CommandResult, onKill: () => void = () => undefined)
   return ChildProcessSpawner.makeHandle({
     pid: ChildProcessSpawner.ProcessId(900_000_401),
     exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(result.code ?? 0)),
+    exitStatus: Effect.succeed({
+      _tag: "Exited" as const,
+      code: ChildProcessSpawner.ExitCode(result.code ?? 0),
+    }),
     isRunning: Effect.succeed(false),
     kill: () => Effect.sync(onKill),
     unref: Effect.succeed(Effect.void),
@@ -504,6 +508,7 @@ it.effect("kills an aix command that exceeds its timeout", () =>
         ChildProcessSpawner.makeHandle({
           pid: ChildProcessSpawner.ProcessId(900_000_402),
           exitCode: Effect.never,
+          exitStatus: Effect.never,
           isRunning: Effect.succeed(true),
           kill: () => Effect.sync(() => (killed = true)),
           unref: Effect.succeed(Effect.void),

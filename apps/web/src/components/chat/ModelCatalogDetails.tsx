@@ -36,7 +36,7 @@ export function ModelCatalogDetails(props: {
           <Button
             size="icon-xs"
             variant="ghost-muted"
-            aria-label={gt("Model details for {model}", { model: props.name })}
+            aria-label={gt`Model details for ${{ model: props.name }}`}
             onClick={(event) => event.stopPropagation()}
             onKeyDown={(event) => {
               if (event.key === "Escape") props.onEscape?.();
@@ -75,10 +75,10 @@ export function ModelCatalogDetails(props: {
               variant="ghost-muted"
               aria-label={
                 copyFailed
-                  ? gt("Could not copy model ID")
+                  ? gt`Could not copy model ID`
                   : copied
-                    ? gt("Model ID copied")
-                    : gt("Copy model ID")
+                    ? gt`Model ID copied`
+                    : gt`Copy model ID`
               }
               onClick={() => void copyModelId()}
             >
@@ -86,7 +86,7 @@ export function ModelCatalogDetails(props: {
             </Button>
           </div>
           <p className="sr-only" aria-live="polite">
-            {copyFailed ? gt("Could not copy model ID") : copied ? gt("Model ID copied") : ""}
+            {copyFailed ? gt`Could not copy model ID` : copied ? gt`Model ID copied` : ""}
           </p>
         </div>
       </PopoverPopup>

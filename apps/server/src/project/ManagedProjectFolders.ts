@@ -4,6 +4,7 @@ import {
   type GitManagerServiceError,
   ProjectId,
   type ProjectScope,
+  type ProjectScript,
   type ThreadId,
   VcsProcessSpawnError,
 } from "@t3tools/contracts";
@@ -126,6 +127,7 @@ export class ManagedProjectFolders extends Context.Service<
       readonly name: string;
       readonly scope?: ProjectScope | undefined;
       readonly homeAixProfile?: string | undefined;
+      readonly scripts?: readonly ProjectScript[];
     }) => Effect.Effect<
       {
         readonly projectId: ProjectId;
@@ -477,7 +479,9 @@ const make = Effect.gen(function* () {
     "ManagedProjectFolders.createNamedProject",
   )(function* (input) {
     const workspaceRoot = yield* claimNamedFolder(input.name);
-    const removeFolder = fileSystem.remove(workspaceRoot, { recursive: true }).pipe(Effect.ignore);
+    const removeFolder = fileSystem
+      .remove(workspaceRoot, { recursive: true })
+      .pipe(Effect.ignoreCause);
     const prepared = yield* Effect.all([
       scaffoldRepository(workspaceRoot, input.name).pipe(
         Effect.mapError((cause) => new NamedProjectFolderError({ folder: workspaceRoot, cause })),
@@ -495,15 +499,20 @@ const make = Effect.gen(function* () {
         workspaceRoot,
         ...(input.scope === undefined ? {} : { scope: input.scope }),
         ...(input.homeAixProfile === undefined ? {} : { homeAixProfile: input.homeAixProfile }),
+        ...(input.scripts === undefined ? {} : { scripts: input.scripts }),
       })
       .pipe(
-        // Re-check ownership before deleting rejected creations; interruption after commit or conflicts can leave an owner.
-        Effect.tapError((error) =>
-          error._tag === "ProjectConflictError"
+        // Re-check ownership (deleted projects included) before removing the folder; interruption after commit can leave an owner.
+        Effect.onExit((exit) =>
+          Exit.isSuccess(exit) ||
+          Option.exists(
+            Cause.findErrorOption(exit.cause),
+            (error) => error._tag === "ProjectConflictError",
+          )
             ? Effect.void
-            : projects.getByWorkspaceRoot(workspaceRoot).pipe(
+            : projects.getByWorkspaceRoot(workspaceRoot, { includeDeleted: true }).pipe(
                 Effect.flatMap((owner) => (Option.isNone(owner) ? removeFolder : Effect.void)),
-                Effect.ignore,
+                Effect.ignoreCause,
               ),
         ),
         Effect.mapError((cause) => new NamedProjectCreateError({ workspaceRoot, cause })),

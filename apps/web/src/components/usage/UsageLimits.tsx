@@ -10,6 +10,7 @@ import {
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
+import { resetCreditFailureText } from "@t3tools/client-runtime/state/usage";
 import {
   filterLimitPresentationsByGroup,
   usageAixProfileLabels,
@@ -193,20 +194,11 @@ function WindowBar({
   const summary =
     timeLeft === null
       ? resetsIn
-        ? gt("{label}: {remaining}, {resetsIn}", { label, remaining: remainingText, resetsIn })
-        : gt("{label}: {remaining}", { label, remaining: remainingText })
+        ? gt`${{ label }}: ${{ remaining: remainingText }}, ${{ resetsIn }}`
+        : gt`${{ label }}: ${{ remaining: remainingText }}`
       : resetsIn
-        ? gt("{label}: {remaining}, {timeLeft}% of the window left, {resetsIn}", {
-            label,
-            remaining: remainingText,
-            timeLeft,
-            resetsIn,
-          })
-        : gt("{label}: {remaining}, {timeLeft}% of the window left", {
-            label,
-            remaining: remainingText,
-            timeLeft,
-          });
+        ? gt`${{ label }}: ${{ remaining: remainingText }}, ${{ timeLeft }}% of the window left, ${{ resetsIn }}`
+        : gt`${{ label }}: ${{ remaining: remainingText }}, ${{ timeLeft }}% of the window left`;
 
   return (
     <SharedTooltipTrigger
@@ -224,10 +216,7 @@ function WindowBar({
           <div className="flex flex-col gap-0.5">
             <span className="text-foreground">
               {timeLeft !== null
-                ? gt("{remaining} · {timeLeft}% of the window left", {
-                    remaining: remainingText,
-                    timeLeft,
-                  })
+                ? gt`${{ remaining: remainingText }} · ${{ timeLeft }}% of the window left`
                 : remainingText}
             </span>
             {timeLeft !== null ? (
@@ -238,8 +227,8 @@ function WindowBar({
             {resetsAt ? (
               <span className="text-muted-foreground">
                 {resetsIn
-                  ? gt("Resets {resetsAt} · {resetsIn}", { resetsAt, resetsIn })
-                  : gt("Resets {resetsAt}", { resetsAt })}
+                  ? gt`Resets ${{ resetsAt }} · ${{ resetsIn }}`
+                  : gt`Resets ${{ resetsAt }}`}
               </span>
             ) : null}
           </div>
@@ -346,11 +335,7 @@ export function useResetCredit(environmentId: EnvironmentId) {
       setStatus(result.value.warning ?? m(OUTCOME_TEXT[result.value.outcome]));
       return;
     }
-    setStatus(
-      "error" in result.cause && result.cause.error instanceof Error
-        ? result.cause.error.message
-        : m(msg("Could not use the reset credit.")),
-    );
+    setStatus(resetCreditFailureText(result, m));
   };
 
   const confirm = (next: ResetCreditChoice) => {
@@ -427,7 +412,7 @@ export function ResetCredits({
               disabled={busy || !canManageProviders}
               onClick={() => confirm(choice)}
             >
-              {busy ? gt("Using…") : choice.actionLabel}
+              {busy ? gt`Using…` : choice.actionLabel}
             </Button>
           ) : null}
         </div>

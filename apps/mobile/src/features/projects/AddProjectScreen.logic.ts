@@ -1,58 +1,7 @@
-import { canCreateProjectInEnvironment } from "@t3tools/client-runtime/operations/projects";
 import { projectScopeInput } from "@t3tools/client-runtime/environment";
 import type { ExecutionEnvironmentCapabilities, ProjectScope } from "@t3tools/contracts";
-import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import { type EnvironmentId, FilesystemBrowseError } from "@t3tools/contracts";
-import * as Schema from "effect/Schema";
-
 import { newTaskFlowKey } from "../threads/new-task-flow-state";
 import { isDraftThreadRoute, type NewTaskDraftRouteParams } from "../threads/thread-route-state";
-
-const isFilesystemBrowseError = Schema.is(FilesystemBrowseError);
-
-export function mobileProjectScopeInput(
-  platformEnabled: boolean,
-  capabilities: Partial<ExecutionEnvironmentCapabilities> | null | undefined,
-  scope: ProjectScope,
-): { readonly scope?: ProjectScope } {
-  return platformEnabled ? projectScopeInput(capabilities, scope) : {};
-}
-
-/** Clone destinations may name folders that do not exist yet; cloning creates them. */
-export function isMissingCloneParentBrowseFailure(input: {
-  readonly cloning: boolean;
-  readonly failure: unknown;
-}): boolean {
-  return (
-    input.cloning &&
-    isFilesystemBrowseError(input.failure) &&
-    input.failure.failure === "read_directory_failed" &&
-    input.failure.pathMissing === true
-  );
-}
-
-export function resolveAddProjectEnvironment<
-  T extends {
-    readonly environmentId: EnvironmentId;
-    readonly connectionState: EnvironmentConnectionPhase;
-  },
->(environmentOptions: ReadonlyArray<T>, requestedEnvironmentId: EnvironmentId | null): T | null {
-  if (requestedEnvironmentId !== null) {
-    return (
-      environmentOptions.find(
-        (environment) =>
-          environment.environmentId === requestedEnvironmentId &&
-          canCreateProjectInEnvironment(environment.connectionState),
-      ) ?? null
-    );
-  }
-
-  return (
-    environmentOptions.find((environment) =>
-      canCreateProjectInEnvironment(environment.connectionState),
-    ) ?? null
-  );
-}
 
 interface StackRoute {
   readonly key: string;
@@ -81,4 +30,12 @@ export function chooserDraftKey(
   const flowKey = newTaskFlowKey(draftRoute);
   const draft = (draftRoute.params as { draft: NewTaskDraftRouteParams }).draft;
   return (flowKey && readFlowDraftKey(flowKey)) ?? firstParam(draft.draftId) ?? null;
+}
+
+export function mobileProjectScopeInput(
+  platformEnabled: boolean,
+  capabilities: Partial<ExecutionEnvironmentCapabilities> | null | undefined,
+  scope: ProjectScope,
+): { readonly scope?: ProjectScope } {
+  return platformEnabled ? projectScopeInput(capabilities, scope) : {};
 }

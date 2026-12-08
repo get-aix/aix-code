@@ -94,7 +94,7 @@ function PendingLaneRequest(props: {
     }).finally(() => setPending(false));
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const failure = squashAtomCommandFailure(result);
-      setError(failure instanceof Error ? failure.message : gt("Could not answer the request."));
+      setError(failure instanceof Error ? failure.message : gt`Could not answer the request.`);
     }
   };
 
@@ -122,14 +122,14 @@ function PendingLaneRequest(props: {
       {canAnswer ? (
         <>
           <Button
-            label={gt("Allow for this thread")}
+            label={gt`Allow for this thread`}
             disabled={pending}
             onPress={() => void submit("allow-thread")}
             tone="primary"
             fullWidth
           />
           <Button
-            label={gt("Allow this task")}
+            label={gt`Allow this task`}
             disabled={pending}
             onPress={() => void submit("allow-task")}
             tone="secondary"
@@ -190,8 +190,8 @@ function ResolvedLaneRequest(props: {
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const failure = squashAtomCommandFailure(result);
       Dialog.alert(
-        gt("Could not revoke"),
-        failure instanceof Error ? failure.message : gt("The lane could not be revoked."),
+        gt`Could not revoke`,
+        failure instanceof Error ? failure.message : gt`The lane could not be revoked.`,
       );
     }
   };

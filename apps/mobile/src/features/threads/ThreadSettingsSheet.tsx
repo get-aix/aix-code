@@ -2,7 +2,7 @@ import {
   getPromptControlledTraits,
   getTraitSelectChange,
 } from "@t3tools/client-runtime/model-traits";
-import { T, useGT, useLocale, useMessages } from "gt-react-native";
+import { T, useGT, useLocale, useMessages, plural, part } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { createV5StackNavigator as createNativeStackNavigator } from "../../native/createV5StackNavigator";
 import { useSheetStackOptions } from "../layout/nested-stacks";
@@ -125,6 +125,7 @@ import {
   aixCatalogRefreshInstanceId,
   canCommitPendingModel,
   favoritesFirst,
+  favoriteCatalogModels,
   modelFavoriteKey,
   modelMatchesCatalogQuery,
   pendingModelAfterPress,
@@ -155,8 +156,6 @@ const THREAD_SETTINGS_MAINTAIN_VISIBLE_CONTENT_POSITION = {
   size: true,
 } as const;
 const THREAD_SETTINGS_CATALOG_LAYOUT_TRANSITION = LinearTransition.duration(180);
-const THREAD_SETTINGS_CATALOG_ENTER_TRANSITION = FadeIn.duration(140);
-const THREAD_SETTINGS_CATALOG_EXIT_TRANSITION = FadeOut.duration(120);
 const THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION = LinearTransition.duration(180);
 const THREAD_SETTINGS_OPTION_ENTER_TRANSITION = FadeIn.duration(140);
 const THREAD_SETTINGS_OPTION_EXIT_TRANSITION = FadeOut.duration(100);
@@ -165,11 +164,13 @@ const EMPTY_MODEL_FAVORITES: ReadonlyArray<{
   readonly model: string;
 }> = [];
 const FAVORITES_PROVIDER_FILTER = { tag: "favorites" } as const satisfies PickerFilterState;
+const FAVORITES_SECTION_KEY = "section:favorites";
 // Servers that predate `migrateModelPreferences` drop it and keep reporting null favorites.
 const attemptedMigrationGenerations = new Map<EnvironmentId, number>();
 function ProviderHeader(props: {
-  readonly driver: string | undefined;
-  readonly iconUrl: string | undefined;
+  readonly icon?: ReactNode;
+  readonly driver?: string | undefined;
+  readonly iconUrl?: string | undefined;
   readonly label: string;
   /** A backend inside a provider's section, such as one of fx's: no icon. */
   readonly nested?: boolean;
@@ -184,7 +185,9 @@ function ProviderHeader(props: {
   const gt = useGT();
   const content = (
     <>
-      {props.nested ? null : (
+      {props.nested ? null : props.icon !== undefined ? (
+        props.icon
+      ) : (
         <ProviderIcon iconUrl={props.iconUrl} provider={props.driver} size={15} />
       )}
       {props.detail ? (
@@ -218,10 +221,13 @@ function ProviderHeader(props: {
     return (
       <View className="mx-4 mt-1 flex-row items-center gap-1 rounded-xl pt-2">
         <Pressable
-          accessibilityLabel={gt(
-            "{provider}, {count, plural, one {{count} model} other {{count} models}}",
-            { provider: props.label, count: props.modelCount },
-          )}
+          accessibilityLabel={gt`${{ provider: props.label }}, ${plural(
+            { count: props.modelCount },
+            {
+              one: part`${{ count: props.modelCount }} model`,
+              other: part`${{ count: props.modelCount }} models`,
+            },
+          )}`}
           accessibilityRole="button"
           accessibilityState={{ expanded: !props.collapsed }}
           className="min-w-0 flex-1 flex-row items-center gap-2 px-1 active:opacity-60"
@@ -448,12 +454,12 @@ function ThreadSettingsSessionProvider(
       (result) => {
         setRefreshingAixInstanceId(null);
         if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-          Dialog.alert(gt("Could not refresh aix catalogs"), gt("Try again."));
+          Dialog.alert(gt`Could not refresh aix catalogs`, gt`Try again.`);
         }
       },
       () => {
         setRefreshingAixInstanceId(null);
-        Dialog.alert(gt("Could not refresh aix catalogs"), gt("Try again."));
+        Dialog.alert(gt`Could not refresh aix catalogs`, gt`Try again.`);
       },
     );
   };
@@ -658,8 +664,8 @@ function ThreadSettingsSessionProvider(
     if (pendingModel) {
       if (!canCommitPendingModel(pendingModel, props.providerGroups)) {
         Dialog.alert(
-          gt("Model unavailable"),
-          gt("Set up this provider on web or desktop, or select another model."),
+          gt`Model unavailable`,
+          gt`Set up this provider on web or desktop, or select another model.`,
         );
         return false;
       }
@@ -700,7 +706,6 @@ function ThreadSettingsSessionProvider(
       return;
     }
     if (pendingModel) {
-      rememberModelOptions(pendingModel.selection.instanceId, pendingModel.selection.model, next);
       setPendingModel({
         ...pendingModel,
         selection: { ...pendingModel.selection, options: next },
@@ -831,6 +836,13 @@ type ThreadSettingsProviderCatalog = {
 
 type ThreadSettingsCatalogItem =
   | {
+      readonly kind: "favorites";
+      readonly key: typeof FAVORITES_SECTION_KEY;
+      readonly collapsible: boolean;
+      readonly collapsed: boolean;
+      readonly modelCount: number;
+    }
+  | {
       readonly kind: "provider";
       readonly key: string;
       readonly provider: ThreadSettingsProviderCatalog;
@@ -848,6 +860,7 @@ type ThreadSettingsCatalogItem =
       readonly kind: "model";
       readonly key: string;
       readonly option: ModelOption;
+      readonly showProvider?: boolean;
       readonly isFirst: boolean;
       readonly isLast: boolean;
     }
@@ -867,6 +880,7 @@ type ThreadSettingsCatalogItem =
 
 function ThreadSettingsModelListRow(props: {
   readonly option: ModelOption;
+  readonly showProvider?: boolean | undefined;
   readonly isFirst: boolean;
   readonly isLast: boolean;
 }) {
@@ -888,7 +902,29 @@ function ThreadSettingsModelListRow(props: {
       }
       hiddenUpdatePending={session.pendingHiddenKeys.has(props.option.key)}
       option={props.option}
+      showProvider={props.showProvider === true}
       selected={session.isDisplayed(props.option)}
+    />
+  );
+}
+
+function ThreadSettingsFavoritesListHeader(props: {
+  readonly item: Extract<ThreadSettingsCatalogItem, { kind: "favorites" }>;
+}) {
+  const gt = useGT();
+  const session = useThreadSettingsSession();
+  const onToggle = () => session.toggleProvider(FAVORITES_SECTION_KEY);
+
+  return (
+    <ProviderHeader
+      collapsible={props.item.collapsible}
+      collapsed={props.item.collapsed}
+      icon={
+        <SymbolView name="star.fill" size={15} tintColorClassName="accent-icon" type="monochrome" />
+      }
+      label={gt({ context: "section heading for favorite models" })`Favorites`}
+      modelCount={props.item.modelCount}
+      onToggle={onToggle}
     />
   );
 }
@@ -941,7 +977,7 @@ function ThreadSettingsAixCatalogRefreshButton(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={gt("Refresh {provider} aix catalog", { provider: props.providerLabel })}
+      accessibilityLabel={gt`Refresh ${{ provider: props.providerLabel }} aix catalog`}
       accessibilityState={{ disabled: props.disabled, busy: props.refreshing }}
       className="size-10 items-center justify-center rounded-full active:bg-subtle"
       disabled={props.disabled}
@@ -991,14 +1027,21 @@ function ThreadSettingsSubProviderListHeader(props: {
   );
 }
 
-const modelItems = (models: ReadonlyArray<ModelOption>) =>
-  models.map((option, index) => ({
+const modelItems = (
+  models: ReadonlyArray<ModelOption>,
+  options?: { readonly keyPrefix?: string; readonly showProvider?: boolean },
+) => {
+  const keyPrefix = options?.keyPrefix ?? "model";
+  const showProvider = options?.showProvider === true;
+  return models.map((option, index) => ({
     kind: "model" as const,
-    key: `model:${option.key}`,
+    key: `${keyPrefix}:${option.key}`,
     option,
+    ...(showProvider ? { showProvider: true } : {}),
     isFirst: index === 0,
     isLast: index === models.length - 1,
   }));
+};
 
 /**
  * A provider whose models run on several backends, such as fx, lists each
@@ -1060,106 +1103,141 @@ function buildThreadSettingsCatalogItems(
   const hierarchy = resolveSessionPickerHierarchy(session);
   const { profileId: aixProfileFilter } = hierarchy;
   const visibleEntrySet = new Set(hierarchy.visibleEntries.map((entry) => entry.providerKey));
-  return session.providerGroups.flatMap((group) => {
-    const aixHarnessFilter =
-      session.providerFilter?.tag === "aix-harness"
-        ? session.providerFilter.providerKey
-        : undefined;
-    const providerFilter = pickerFilterProviderKey(session.providerFilter);
-    if (providerFilter && group.providerKey !== providerFilter) {
-      return [];
-    }
-    if (!visibleEntrySet.has(group.providerKey)) return [];
-    if (aixHarnessFilter !== undefined && group.providerKey !== aixHarnessFilter) return [];
-    const driver = group.models[0]?.providerDriver ?? group.providerKey;
-    const scopeModels = group.models.filter((model) =>
-      isPickerModelVisibleForProjectScope({
-        scope: session.projectScope,
-        modelProfileId: model.aixProfile,
-        selectedProfileId: aixProfileFilter,
-        isSelected: session.isApplied(model),
-      }),
-    );
-    const catalogModels =
-      session.manageHidden || session.showLegacy || pickerFilterIsFavorites(session.providerFilter)
-        ? scopeModels
-        : scopeModels.filter(
-            (model) =>
-              !model.isLegacy ||
-              session.isDisplayed(model) ||
-              session.isApplied(model) ||
-              session.favoriteKeys.has(model.key),
-          );
-    const visibleModels = favoritesFirst(
-      catalogModels.filter(
-        (model) =>
-          (!pickerFilterIsFavorites(session.providerFilter) ||
-            session.favoriteKeys.has(model.key) ||
-            session.isApplied(model)) &&
-          modelMatchesCatalogQuery({
-            model,
-            providerLabel: group.providerLabel,
-            query: session.searchQuery,
-          }),
-      ),
-      session.favoriteKeys,
-    );
-    const updateRequiredNotice =
-      group.updateRequired && !pickerFilterIsFavorites(session.providerFilter)
-        ? formatProviderUpdateRequiredNotice(
-            group.updateRequired,
-            session.searchQuery,
-            resolve,
-            locale,
-          )
-        : null;
-    if (visibleModels.length === 0 && !updateRequiredNotice) {
-      return [];
-    }
-    const isPrimary = driver !== undefined && PRIMARY_PROVIDER_DRIVERS.has(driver);
-    const containsAppliedSelection = group.models.some(session.isApplied);
-    const isNarrowed =
-      session.providerFilter?.tag === "provider" ||
-      session.providerFilter?.tag === "aix-harness" ||
-      pickerFilterIsFavorites(session.providerFilter) ||
-      session.searchQuery.trim().length > 0;
-    const collapsible = !isNarrowed;
-    const collapsed = providerSectionIsCollapsed({
-      defaultExpanded: isPrimary || containsAppliedSelection,
-      hasExpansionOverride: session.providerExpansionOverrides.has(group.providerKey),
-      isNarrowed,
+  const isVisibleForProjectScope = (model: ModelOption) =>
+    isPickerModelVisibleForProjectScope({
+      scope: session.projectScope,
+      modelProfileId: model.aixProfile,
+      selectedProfileId: aixProfileFilter,
+      isSelected: session.isApplied(model),
     });
-    const aixInstanceId = aixCatalogRefreshInstanceId(group);
-    const provider: ThreadSettingsProviderCatalog = {
-      key: group.providerKey,
-      driver,
-      iconUrl: group.models[0]?.providerIconUrl,
-      label: group.providerLabel,
-      collapsible,
-      collapsed,
-      modelCount: visibleModels.length,
-      models: collapsed ? [] : visibleModels,
-      ...(aixInstanceId ? { aixInstanceId } : {}),
-    };
-    return [
-      {
-        kind: "provider" as const,
-        key: `provider:${group.providerKey}`,
-        provider,
-      },
-      ...((collapsed ? null : subProviderCatalogItems(session, group, provider.models)) ??
-        modelItems(provider.models)),
-      ...(!collapsed && updateRequiredNotice
-        ? [
-            {
-              kind: "notice" as const,
-              key: `notice:${group.providerKey}`,
-              text: updateRequiredNotice,
-            },
-          ]
-        : []),
-    ];
+  const isUnfiltered =
+    (session.providerFilter === null || session.providerFilter.tag === "all") &&
+    session.searchQuery.trim().length === 0;
+  const favoriteModels = isUnfiltered
+    ? favoriteCatalogModels(
+        session.providerGroups.filter((group) => visibleEntrySet.has(group.providerKey)),
+        session.favoriteKeys,
+      ).filter(isVisibleForProjectScope)
+    : [];
+  const favoritesCollapsed = providerSectionIsCollapsed({
+    defaultExpanded: true,
+    hasExpansionOverride: session.providerExpansionOverrides.has(FAVORITES_SECTION_KEY),
+    isNarrowed: false,
   });
+  const favoritesItems: ReadonlyArray<ThreadSettingsCatalogItem> =
+    favoriteModels.length === 0
+      ? []
+      : [
+          {
+            kind: "favorites" as const,
+            key: FAVORITES_SECTION_KEY,
+            collapsible: true,
+            collapsed: favoritesCollapsed,
+            modelCount: favoriteModels.length,
+          },
+          ...(favoritesCollapsed
+            ? []
+            : modelItems(favoriteModels, { keyPrefix: "favorite-model", showProvider: true })),
+        ];
+
+  return [
+    ...favoritesItems,
+    ...session.providerGroups.flatMap((group) => {
+      const aixHarnessFilter =
+        session.providerFilter?.tag === "aix-harness"
+          ? session.providerFilter.providerKey
+          : undefined;
+      const providerFilter = pickerFilterProviderKey(session.providerFilter);
+      if (providerFilter && group.providerKey !== providerFilter) {
+        return [];
+      }
+      if (!visibleEntrySet.has(group.providerKey)) return [];
+      if (aixHarnessFilter !== undefined && group.providerKey !== aixHarnessFilter) return [];
+      const driver = group.models[0]?.providerDriver ?? group.providerKey;
+      const scopeModels = group.models.filter(isVisibleForProjectScope);
+      const catalogModels =
+        session.manageHidden ||
+        session.showLegacy ||
+        pickerFilterIsFavorites(session.providerFilter)
+          ? scopeModels
+          : scopeModels.filter(
+              (model) =>
+                !model.isLegacy ||
+                session.isDisplayed(model) ||
+                session.isApplied(model) ||
+                session.favoriteKeys.has(model.key),
+            );
+      const visibleModels = favoritesFirst(
+        catalogModels.filter(
+          (model) =>
+            (!pickerFilterIsFavorites(session.providerFilter) ||
+              session.favoriteKeys.has(model.key) ||
+              session.isApplied(model)) &&
+            modelMatchesCatalogQuery({
+              model,
+              providerLabel: group.providerLabel,
+              query: session.searchQuery,
+            }),
+        ),
+        session.favoriteKeys,
+      );
+      const updateRequiredNotice =
+        group.updateRequired && !pickerFilterIsFavorites(session.providerFilter)
+          ? formatProviderUpdateRequiredNotice(
+              group.updateRequired,
+              session.searchQuery,
+              resolve,
+              locale,
+            )
+          : null;
+      if (visibleModels.length === 0 && !updateRequiredNotice) {
+        return [];
+      }
+      const isPrimary = driver !== undefined && PRIMARY_PROVIDER_DRIVERS.has(driver);
+      const containsAppliedSelection = group.models.some(session.isApplied);
+      const isNarrowed =
+        session.providerFilter?.tag === "provider" ||
+        session.providerFilter?.tag === "aix-harness" ||
+        pickerFilterIsFavorites(session.providerFilter) ||
+        session.searchQuery.trim().length > 0;
+      const collapsible = !isNarrowed;
+      const collapsed = providerSectionIsCollapsed({
+        defaultExpanded: isPrimary || containsAppliedSelection,
+        hasExpansionOverride: session.providerExpansionOverrides.has(group.providerKey),
+        isNarrowed,
+      });
+      const aixInstanceId = aixCatalogRefreshInstanceId(group);
+      const provider: ThreadSettingsProviderCatalog = {
+        key: group.providerKey,
+        driver,
+        iconUrl: group.models[0]?.providerIconUrl,
+        label: group.providerLabel,
+        collapsible,
+        collapsed,
+        modelCount: visibleModels.length,
+        models: collapsed ? [] : visibleModels,
+        ...(aixInstanceId ? { aixInstanceId } : {}),
+      };
+      return [
+        {
+          kind: "provider" as const,
+          key: `provider:${group.providerKey}`,
+          provider,
+        },
+        ...((collapsed ? null : subProviderCatalogItems(session, group, provider.models)) ??
+          modelItems(provider.models)),
+        ...(!collapsed && updateRequiredNotice
+          ? [
+              {
+                kind: "notice" as const,
+                key: `notice:${group.providerKey}`,
+                text: updateRequiredNotice,
+              },
+            ]
+          : []),
+      ];
+    }),
+  ];
 }
 
 function ThreadSettingsOptionsItem(props: {
@@ -1236,7 +1314,7 @@ function ThreadSettingsOptionsItem(props: {
         <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
           <DisclosureRow
             isLast={!hasAixProfiles}
-            label={gt("Runtime", { $context: "agent permission mode setting" })}
+            label={gt({ context: "agent permission mode setting" })`Runtime`}
             value={(() => {
               const label = session.runtimeModeChoices.find(
                 (choice) => choice.mode === session.runtimeMode,
@@ -1250,7 +1328,7 @@ function ThreadSettingsOptionsItem(props: {
           <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
             <DisclosureRow
               isLast
-              label={gt("Work profile")}
+              label={gt`Work profile`}
               value={
                 hierarchy.profiles.find((profile) => profile.id === hierarchy.profileId)?.label
               }
@@ -1261,11 +1339,11 @@ function ThreadSettingsOptionsItem(props: {
       </Animated.View>
 
       <Text className="px-5 pb-2 pt-7 text-sm font-t3-medium text-foreground-muted">
-        {gt("Catalog", { $context: "section heading for the model catalog" })}
+        {gt({ context: "section heading for the model catalog" })`Catalog`}
       </Text>
       <View className="mx-4 overflow-hidden rounded-2xl bg-grouped-card">
         <SwitchRow
-          label={gt("Manage hidden models")}
+          label={gt`Manage hidden models`}
           value={session.manageHidden}
           onValueChange={session.setManageHidden}
           isLast
@@ -1321,7 +1399,7 @@ function ThreadSettingsMainContent(props: {
       .then((result) => {
         setIsRefreshingProviders(false);
         const error = providerCatalogRefreshError(result);
-        if (error) Dialog.alert(gt("Could not refresh models"), error);
+        if (error) Dialog.alert(gt`Could not refresh models`, error);
       });
   };
   const [listLoaded, setListLoaded] = useState(false);
@@ -1337,55 +1415,52 @@ function ThreadSettingsMainContent(props: {
     ...(catalogItems.length === 0 ? ([{ kind: "empty", key: "empty" }] as const) : catalogItems),
     { kind: "options", key: "options" },
   ] satisfies ReadonlyArray<ThreadSettingsCatalogItem>;
+  // Rows recycle without an entering fade: keyed fades remounted every row scrolled into view and
+  // showed it half transparent. The list's item layout animation still moves rows on filter changes.
   const renderCatalogItem = (itemProps: LegendListRenderItemProps<ThreadSettingsCatalogItem>) => {
     const item = itemProps.item;
-    let content: ReactNode;
-
+    if (item.kind === "favorites") {
+      return <ThreadSettingsFavoritesListHeader item={item} />;
+    }
     if (item.kind === "provider") {
-      content = <ThreadSettingsProviderListHeader provider={item.provider} />;
-    } else if (item.kind === "subProvider") {
-      content = <ThreadSettingsSubProviderListHeader item={item} />;
-    } else if (item.kind === "model") {
-      content = (
+      return <ThreadSettingsProviderListHeader provider={item.provider} />;
+    }
+    if (item.kind === "subProvider") {
+      return <ThreadSettingsSubProviderListHeader item={item} />;
+    }
+    if (item.kind === "model") {
+      return (
         <ThreadSettingsModelListRow
           isFirst={item.isFirst}
           isLast={item.isLast}
           option={item.option}
+          showProvider={item.showProvider}
         />
       );
-    } else if (item.kind === "notice") {
-      content = <Text className="mx-8 mt-2 text-xs text-foreground-muted">{item.text}</Text>;
-    } else if (item.kind === "empty") {
-      content = (
+    }
+    if (item.kind === "notice") {
+      return <Text className="mx-8 mt-2 text-xs text-foreground-muted">{item.text}</Text>;
+    }
+    if (item.kind === "empty") {
+      return (
         <View className="items-center px-8 py-14">
           <Text className="text-center text-sm text-foreground-muted">
             {pickerFilterIsFavorites(session.providerFilter) &&
             session.searchQuery.trim().length === 0
-              ? gt("No favorite models")
+              ? gt`No favorite models`
               : hasActiveCatalogFilter
-                ? gt("No matching models")
-                : gt("No available models")}
+                ? gt`No matching models`
+                : gt`No available models`}
           </Text>
         </View>
       );
-    } else {
-      content = (
-        <ThreadSettingsOptionsItem
-          animationsReady={animationsReady}
-          bottomInset={props.bottomInset}
-          onOpenSubmenu={props.onOpenSubmenu}
-        />
-      );
     }
-
     return (
-      <Animated.View
-        key={item.key}
-        entering={animationsReady ? THREAD_SETTINGS_CATALOG_ENTER_TRANSITION : undefined}
-        exiting={animationsReady ? THREAD_SETTINGS_CATALOG_EXIT_TRANSITION : undefined}
-      >
-        {content}
-      </Animated.View>
+      <ThreadSettingsOptionsItem
+        animationsReady={animationsReady}
+        bottomInset={props.bottomInset}
+        onOpenSubmenu={props.onOpenSubmenu}
+      />
     );
   };
 
@@ -1401,7 +1476,9 @@ function ThreadSettingsMainContent(props: {
       data={listItems}
       estimatedItemSize={ROW_MIN_HEIGHT.item}
       extraData={animationsReady}
-      getItemType={(item) => item.kind}
+      getItemType={(item) =>
+        item.kind === "model" && item.showProvider ? "favoriteModel" : item.kind
+      }
       itemLayoutAnimation={THREAD_SETTINGS_CATALOG_LAYOUT_TRANSITION}
       keyExtractor={(item) => item.key}
       keyboardDismissMode="on-drag"
@@ -1493,10 +1570,8 @@ function ThreadSettingsChoiceContent(props: {
                     activeDescriptor.id === session.promptTraits.primarySelectDescriptor?.id
                   ) {
                     Dialog.alert(
-                      gt("Reasoning controlled by prompt"),
-                      gt(
-                        'Your prompt contains "ultrathink" in the text. Remove it to change this option.',
-                      ),
+                      gt`Reasoning controlled by prompt`,
+                      gt`Your prompt contains "ultrathink" in the text. Remove it to change this option.`,
                     );
                     return;
                   }
@@ -1577,8 +1652,8 @@ function ThreadSettingsModelsScreen() {
   const search: AppBarSearch = {
     value: session.searchQuery,
     onChangeText: session.setSearchQuery,
-    placeholder: gt("Find a model"),
-    clearAccessibilityLabel: gt("Clear model search"),
+    placeholder: gt`Find a model`,
+    clearAccessibilityLabel: gt`Clear model search`,
     mode: "inline",
     compactToolbar: true,
   };
@@ -1593,8 +1668,8 @@ function ThreadSettingsModelsScreen() {
   );
   const hasAixProfiles = session.projectScope === "work" && aixProfiles.length > 0;
   const providerFilters = [
-    { id: "all-providers", title: gt("All providers"), value: { tag: "all" } as const },
-    { id: "favorites", title: gt("Favorites"), value: FAVORITES_PROVIDER_FILTER },
+    { id: "all-providers", title: gt`All providers`, value: { tag: "all" } as const },
+    { id: "favorites", title: gt`Favorites`, value: FAVORITES_PROVIDER_FILTER },
     ...visibleProviderGroups.map((group) => ({
       id: `provider:${group.providerKey}`,
       title: group.providerLabel,
@@ -1605,13 +1680,13 @@ function ThreadSettingsModelsScreen() {
     ? [
         {
           id: "favorites",
-          title: gt("Favorites"),
+          title: gt`Favorites`,
           selected: pickerFilterIsFavorites(session.providerFilter),
           onPress: () => session.setProviderFilter(FAVORITES_PROVIDER_FILTER),
         },
         {
           id: "work-profile",
-          title: gt("Work profile"),
+          title: gt`Work profile`,
           items: aixProfiles.map((profile) => ({
             id: `aix-profile:${profile.id}`,
             title: profile.label,
@@ -1621,7 +1696,7 @@ function ThreadSettingsModelsScreen() {
         },
         {
           id: "harness",
-          title: gt("Harness"),
+          title: gt`Harness`,
           items: visibleProviderGroups.map((group) => ({
             id: `provider:${group.providerKey}`,
             title: group.providerLabel,
@@ -1657,25 +1732,25 @@ function ThreadSettingsModelsScreen() {
   return (
     <>
       <AppBar
-        title={gt("Thread settings")}
+        title={gt`Thread settings`}
         onClose={presentation.onClose}
-        closeAccessibilityLabel={gt("Cancel thread settings")}
+        closeAccessibilityLabel={gt`Cancel thread settings`}
         search={search}
         menus={[
           {
-            title: gt("Model filters"),
+            title: gt`Model filters`,
             icon: hasCustomCatalogFilter
               ? "line.3.horizontal.decrease.circle.fill"
               : "line.3.horizontal.decrease",
             items: [
               ...(hasAixProfiles
                 ? modelFilterItems
-                : [{ id: "provider", title: gt("Provider"), items: modelFilterItems }]),
+                : [{ id: "provider", title: gt`Provider`, items: modelFilterItems }]),
               ...(session.hasLegacyModels
                 ? [
                     {
                       id: "show-legacy",
-                      title: gt("Show legacy models"),
+                      title: gt`Show legacy models`,
                       selected: session.showLegacy,
                       onPress: () => session.setShowLegacy(!session.showLegacy),
                     },
@@ -1692,8 +1767,8 @@ function ThreadSettingsModelsScreen() {
         ]}
         confirm={{
           label: session.pendingModel
-            ? gt("Save", { $context: "verb, button" })
-            : gt("Done", { $context: "button that closes the sheet" }),
+            ? gt({ context: "verb, button" })`Save`
+            : gt({ context: "button that closes the sheet" })`Done`,
           onPress: commitAndClose,
         }}
         hideBottomBorder
@@ -1705,8 +1780,8 @@ function ThreadSettingsModelsScreen() {
               size="compact"
               className="w-full"
               options={[
-                { value: "personal", label: gt("Personal") },
-                { value: "work", label: gt("Work") },
+                { value: "personal", label: gt`Personal` },
+                { value: "work", label: gt`Work` },
               ]}
               selected={session.projectScope}
               onSelect={session.setProjectScope}
@@ -1718,12 +1793,12 @@ function ThreadSettingsModelsScreen() {
           onOpenSubmenu={(submenu) => {
             const title =
               submenu.kind === "runtime"
-                ? gt("Runtime", { $context: "agent permission mode setting" })
+                ? gt({ context: "agent permission mode setting" })`Runtime`
                 : submenu.kind === "aix-profile"
-                  ? gt("Work profile")
+                  ? gt`Work profile`
                   : (session.displayedDescriptors.find(
                       (descriptor) => descriptor.type === "select" && descriptor.id === submenu.id,
-                    )?.label ?? gt("Option"));
+                    )?.label ?? gt`Option`);
             navigation.navigate("ThreadSettingsChoice", { ...submenu, title });
           }}
         />
@@ -1765,7 +1840,7 @@ function ThreadSettingsPickerNavigator(props: ThreadSettingsPickerPresentation) 
         <ThreadSettingsPickerStack.Screen
           name="ThreadSettingsModels"
           component={ThreadSettingsModelsScreen}
-          options={{ headerBackVisible: false, title: gt("Thread settings") }}
+          options={{ headerBackVisible: false, title: gt`Thread settings` }}
         />
         <ThreadSettingsPickerStack.Screen
           name="ThreadSettingsChoice"
@@ -1852,14 +1927,14 @@ export function ExistingThreadSettingsRouteScreen({
       prompt={prompt}
       onPromptChange={(text) => setComposerDraftText(draftKey, text)}
       reportedModelSelection={reportedModelSelection}
-      onSelectModel={(option) =>
-        updateModelSelection(
-          withStoredThreadModelOptions(
-            withRememberedModelOptions(option.selection),
-            selectedThread.modelSelection,
-          ),
-        )
-      }
+      onSelectModel={(option) => {
+        const selection = withStoredThreadModelOptions(
+          option.selection,
+          selectedThread.modelSelection,
+        );
+        rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
+        updateModelSelection(selection);
+      }}
       restoreSelection={withRememberedModelOptions}
       optionDescriptors={resolveProviderOptionDescriptors({
         capabilities: currentModelOption?.capabilities,
