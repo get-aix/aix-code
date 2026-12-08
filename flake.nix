@@ -62,6 +62,17 @@
             pkgs.libxkbcommon
           ];
 
+          # Upstream pins pnpm in package.json; nixpkgs's pnpm_12 can lag and then rejects the
+          # lockfile under --frozen-lockfile. Build the pinned release with nixpkgs's own recipe.
+          pnpm = (pkgs.callPackage "${nixpkgs}/pkgs/development/tools/pnpm/generic-rust.nix" {
+            version = "12.26.0";
+            srcHash = "sha256-2tfLwn9otsByuIEozksOVV9f7jcPhIkVveMd6CfkQdc=";
+            cargoHash = "sha256-VIwECY9es+86zTHN6nI+E8AakBn+1aB1+U0jbcV2H88=";
+          }).overrideAttrs (old: {
+            # 12.26 links zstd, which the 12.9 recipe does not list.
+            buildInputs = old.buildInputs ++ [ pkgs.zstd ];
+          });
+
           t3codeUnwrapped = pkgs.t3code.unwrapped.overrideAttrs (old: {
             pname = "t3code-unwrapped";
             inherit version src;
@@ -82,13 +93,16 @@
               + ''
               cp .env.example .env
             '';
+            nativeBuildInputs = map (
+              input: if (input.pname or "") == "pnpm" then pnpm else input
+            ) old.nativeBuildInputs;
             pnpmDeps = pkgs.fetchPnpmDeps {
               pname = "t3code-unwrapped";
               inherit version src;
-              pnpm = pkgs.pnpm_12;
+              inherit pnpm;
               inherit (old) pnpmWorkspaces;
               fetcherVersion = 5;
-              hash = "sha256-OOWOuXgI5fEcdAF+SjJnJW5waKB9vMxHHYk1JtesL1o=";
+              hash = "sha256-QiENwK+hDzO843NAd61/QI0McieEg/82MBmgXPJ5riM=";
             };
             # Register x-scheme-handler/t3code in the packaged .desktop file
             # so t3code:// sign-in callbacks work out of the box on Linux.
