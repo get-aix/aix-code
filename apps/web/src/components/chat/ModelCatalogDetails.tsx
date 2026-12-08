@@ -5,6 +5,7 @@ import type { ServerProvider } from "@t3tools/contracts";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { catalogMetadataRows } from "./aixModelMetadata";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { namedClipboardTarget, useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 
 export function ModelCatalogDetails(props: {
@@ -22,7 +23,7 @@ export function ModelCatalogDetails(props: {
     onError: () => setCopyFailed(true),
     onCopy: () => setCopyFailed(false),
   });
-  const rows = catalogMetadataRows(props.metadata, m);
+  const rows = catalogMetadataRows(props.metadata, m, useFormattingLocale());
 
   const copyModelId = async () => {
     copyToClipboard(props.modelId, undefined);
