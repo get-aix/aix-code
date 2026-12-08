@@ -16,7 +16,6 @@ import { buildThreadListV2ListItems, threadListV2ListItemsAreEqual } from "./thr
 import { isSimpleActiveInsertion } from "./thread-list-scroll-anchor";
 import { useThreadListV2, useThreadListV2SnoozePresets } from "./useThreadListV2";
 
-
 const noProjects: Parameters<typeof useThreadListV2>[0]["projects"] = [];
 vi.mock("../../state/threads", () => ({
   olderSettledThreads: { shelfAtom: vi.fn() },
