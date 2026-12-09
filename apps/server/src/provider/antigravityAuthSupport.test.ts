@@ -583,6 +583,7 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       const temporaryDirectory = yield* fs.makeTempDirectoryScoped();
       const profile = yield* prepareAntigravityProfile({
         profileDirectory: temporaryDirectory,
+        userHome: path.join(temporaryDirectory, "home"),
         auth: {
           authMethod: "agent-platform",
           apiKey: "vertex-secret",
@@ -598,13 +599,17 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       });
       expect(first).not.toContain("vertex-secret");
 
-      yield* prepareAntigravityProfile({ profileDirectory: temporaryDirectory });
+      yield* prepareAntigravityProfile({
+        profileDirectory: temporaryDirectory,
+        userHome: path.join(temporaryDirectory, "home"),
+      });
       expect(decodeJson(yield* fs.readFileString(settingsPath))).toEqual({
         auth: { type: "oauth-personal" },
       });
 
       yield* prepareAntigravityProfile({
         profileDirectory: temporaryDirectory,
+        userHome: path.join(temporaryDirectory, "home"),
         auth: {
           authMethod: "gemini-api-key",
           apiKey: "",
@@ -615,6 +620,63 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       });
       expect(decodeJson(yield* fs.readFileString(settingsPath))).toEqual({
         auth: { type: "gateway" },
+      });
+    }).pipe(
+      // Keep a NixOS host's sandbox paths out of the expected settings.
+      Effect.updateService(FileSystem.FileSystem, (fs) => ({
+        ...fs,
+        exists: (candidate) =>
+          candidate === "/nix/store" ? Effect.succeed(false) : fs.exists(candidate),
+      })),
+    ),
+  );
+
+  caTest("keeps the user's sandbox rules and mounts the NixOS store into agy's sandbox", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const directory = yield* fs.makeTempDirectoryScoped();
+      const userHome = path.join(directory, "home");
+      yield* fs.makeDirectory(path.join(userHome, ".gemini", "antigravity-cli"), {
+        recursive: true,
+      });
+      yield* fs.writeFileString(
+        path.join(userHome, ".gemini", "antigravity-cli", "settings.json"),
+        encodeUnknownJson({
+          trustedWorkspaces: ["/work"],
+          permissions: { allow: ["read_file(/opt)", "read_file(/nix)"], deny: ["run(rm)"] },
+        }),
+      );
+      const settingsFor = Effect.fn(function* (hostPaths: ReadonlyArray<string>) {
+        const profile = yield* prepareAntigravityProfile({
+          profileDirectory: path.join(directory, "profile"),
+          userHome,
+          runtimeExecutablePath: process.execPath,
+          platform: "linux",
+        }).pipe(
+          Effect.provideService(FileSystem.FileSystem, {
+            ...fs,
+            exists: (candidate) =>
+              candidate.startsWith("/") && !candidate.startsWith(directory)
+                ? Effect.succeed(hostPaths.includes(candidate))
+                : fs.exists(candidate),
+          }),
+        );
+        return decodeJson(
+          yield* fs.readFileString(path.join(profile.acpDirectory, "settings.json")),
+        );
+      });
+
+      expect(yield* settingsFor(["/nix/store", "/nix", "/run/current-system"])).toEqual({
+        auth: { type: "oauth-personal" },
+        permissions: {
+          allow: ["read_file(/opt)", "read_file(/nix)", "read_file(/run/current-system)"],
+          deny: ["run(rm)"],
+        },
+      });
+      expect(yield* settingsFor([])).toEqual({
+        auth: { type: "oauth-personal" },
+        permissions: { allow: ["read_file(/opt)", "read_file(/nix)"], deny: ["run(rm)"] },
       });
     }),
   );

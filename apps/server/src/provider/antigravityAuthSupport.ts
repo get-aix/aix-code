@@ -39,8 +39,18 @@ const maxStdoutLineBytes = 16 * 1024 * 1024;
 const authPrefixBytes = new TextEncoder().encode(ANTIGRAVITY_AUTH_STDOUT_PREFIX);
 const decodeUrl = Schema.decodeUnknownEffect(Schema.URLFromString);
 const decodeBrowserHelperUrl = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.String));
+const SandboxPermissions = Schema.Struct({
+  allow: Schema.optional(Schema.Array(Schema.String)),
+  ask: Schema.optional(Schema.Array(Schema.String)),
+  deny: Schema.optional(Schema.Array(Schema.String)),
+});
+type SandboxPermissions = typeof SandboxPermissions.Type;
+const decodeUserCliSettings = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Struct({ permissions: Schema.optional(SandboxPermissions) })),
+);
 const ProfileSettingsFile = Schema.Struct({
   auth: Schema.Struct({ type: Schema.String }),
+  permissions: Schema.optional(SandboxPermissions),
   gcp: Schema.optional(
     Schema.Struct({
       project: Schema.optional(Schema.String),
@@ -163,7 +173,10 @@ export function antigravityAuthConfigIssue(auth: AntigravityAuthConfig): string 
  * `auth.type` names the selected method so a native logout clears only that method's credentials
  * instead of every stored token. Never holds a credential.
  */
-function antigravityProfileSettings(auth: AntigravityAuthConfig): string {
+function antigravityProfileSettings(
+  auth: AntigravityAuthConfig,
+  permissions: SandboxPermissions | undefined,
+): string {
   const gcp = {
     ...(auth.gcpProject ? { project: auth.gcpProject } : {}),
     ...(auth.gcpLocation ? { location: auth.gcpLocation } : {}),
@@ -171,6 +184,7 @@ function antigravityProfileSettings(auth: AntigravityAuthConfig): string {
   return `${encodeProfileSettings({
     auth: { type: antigravityEffectiveAuthMethod(auth) },
     ...(Object.keys(gcp).length > 0 ? { gcp } : {}),
+    ...(permissions === undefined ? {} : { permissions }),
   })}\n`;
 }
 
@@ -287,6 +301,45 @@ export const resolveAntigravityCaBundle = Effect.fn("resolveAntigravityCaBundle"
   }
   return undefined;
 });
+
+const nixosSandboxPaths = ["/nix", "/run/current-system", "/etc/static"] as const;
+
+/**
+ * The profile settings.json replaces the user's agy CLI settings, so carry their sandbox rules over.
+ * agy's sandbox mounts each `read_file(...)` allow path read-only; without the store, every sandboxed
+ * shell command fails on NixOS (NixOS/nixpkgs#593591).
+ */
+const resolveAntigravitySandboxPermissions = Effect.fn("resolveAntigravitySandboxPermissions")(
+  function* (platform: NodeJS.Platform, userHome: string) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const user = yield* fs
+      .readFileString(path.join(userHome, ".gemini", "antigravity-cli", "settings.json"))
+      .pipe(
+        Effect.flatMap(decodeUserCliSettings),
+        Effect.map((settings) => settings.permissions ?? {}),
+        Effect.orElseSucceed((): SandboxPermissions => ({})),
+      );
+    const nixosAllow: Array<string> = [];
+    if (
+      platform === "linux" &&
+      (yield* fs.exists("/nix/store").pipe(Effect.orElseSucceed(() => false)))
+    ) {
+      for (const candidate of nixosSandboxPaths) {
+        if (yield* fs.exists(candidate).pipe(Effect.orElseSucceed(() => false))) {
+          nixosAllow.push(`read_file(${candidate})`);
+        }
+      }
+    }
+    const allow = [...new Set([...(user.allow ?? []), ...nixosAllow])];
+    const permissions: SandboxPermissions = {
+      ...(allow.length > 0 ? { allow } : {}),
+      ...(user.ask === undefined ? {} : { ask: user.ask }),
+      ...(user.deny === undefined ? {} : { deny: user.deny }),
+    };
+    return Object.keys(permissions).length > 0 ? permissions : undefined;
+  },
+);
 
 /** `agy usage` ignores GEMINI_HOME and reads its sign-in under `$HOME/.gemini`, so it runs with a private home. */
 export function antigravityUsageEnvironment(
@@ -581,8 +634,12 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
         );
     }
   }
+  const permissions = yield* resolveAntigravitySandboxPermissions(platform, userHome);
   yield* fs
-    .writeFileString(path.join(acpDirectory, "settings.json"), antigravityProfileSettings(auth))
+    .writeFileString(
+      path.join(acpDirectory, "settings.json"),
+      antigravityProfileSettings(auth, permissions),
+    )
     .pipe(
       Effect.mapError(() =>
         authSupportError("The Antigravity profile settings could not be written."),
