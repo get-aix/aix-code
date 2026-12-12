@@ -160,11 +160,12 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     if (resolvesAixProfile) {
       yield* validateClaudeAixSettingsAuth(config, undefined, processEnv).pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new ProviderDriverError({
               driver: DRIVER_KIND,
               instanceId,
               detail: "Claude settings contain conflicting authentication values.",
+              cause,
             }),
         ),
       );
@@ -300,6 +301,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       resolveProcessEnvironment?.().pipe(
         Effect.mapError(
           () =>
+            // oxlint-disable-next-line t3code/require-error-cause -- The cause carries the profile's resolved credentials, and this error is serialized; ClaudeTextGeneration.test.ts keeps them out of it.
             new ProviderSetupError({
               instanceId,
               operation: "resolveEnvironment",
@@ -328,15 +330,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
           Effect.flatMap((probeEnv) =>
             probeClaudeCapabilities(effectiveConfig, probeEnv, stateDir),
           ),
-          Effect.flatMap((capabilities) =>
-            readOrganizationId.pipe(
-              Effect.map((workspaceId) => ({
-                _tag: "fresh" as const,
-                capabilities:
-                  workspaceId === undefined ? capabilities : { ...capabilities, workspaceId },
-              })),
-            ),
-          ),
+          Effect.zipWith(readOrganizationId, (capabilities, workspaceId) => ({
+            _tag: "fresh" as const,
+            capabilities:
+              workspaceId === undefined ? capabilities : { ...capabilities, workspaceId },
+          })),
           Effect.tap(({ capabilities }) =>
             Ref.set(lastGoodCapabilities, capabilities).pipe(
               Effect.andThen(modelRoutes.record(capabilities.models ?? [])),
@@ -520,12 +518,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
               enableProviderUpdateChecks: settings.enableProviderUpdateChecks,
             }),
           ),
-          Effect.flatMap((enrichedSnapshot) =>
-            modelCatalog.pipe(
-              Effect.map((catalog) =>
-                scopeClaudeUpgradeMessageToChannel(catalog, enrichedSnapshot),
-              ),
-            ),
+          Effect.zipWith(modelCatalog, (enrichedSnapshot, catalog) =>
+            scopeClaudeUpgradeMessageToChannel(catalog, enrichedSnapshot),
           ),
           Effect.provideService(HttpClient.HttpClient, httpClient),
           Effect.provideService(ProviderLatestVersions.ProviderLatestVersions, latestVersions),
@@ -671,6 +665,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
         ),
       orchestrationAdapter,
       textGeneration,
+      investigatesCheckout: true,
       consumeResetCredit,
       auth,
     } satisfies ProviderInstance;

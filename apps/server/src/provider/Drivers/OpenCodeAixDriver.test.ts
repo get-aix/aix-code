@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
@@ -432,11 +431,12 @@ it.effect("passes the aix profile's isolated runtime to OpenCode create", () =>
           })
           .pipe(
             Effect.mapError(
-              () =>
+              (cause) =>
                 new ProviderDriverError({
                   driver: OpenCodeDriver.driverKind,
                   instanceId: ProviderInstanceId.make("aix-opencode-work"),
                   detail: "isolated runtime failed",
+                  cause,
                 }),
             ),
           );

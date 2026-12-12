@@ -53,6 +53,7 @@ export class OpenCodeAixLaunchError extends Schema.TaggedError<
     "insecure-endpoint",
     "state-unavailable",
   ]),
+  cause: Schema.optional(Schema.Defect()),
 }) {
   override get message(): string {
     switch (this.reason) {
@@ -179,7 +180,11 @@ export const resolveOpenCodeAixEnvironment = Effect.fn("OpenCodeAixLaunch.resolv
     );
     yield* fileSystem
       .makeDirectory(profileRoot, { recursive: true, mode: 0o700 })
-      .pipe(Effect.mapError(() => new OpenCodeAixLaunchError({ reason: "state-unavailable" })));
+      .pipe(
+        Effect.mapError(
+          (cause) => new OpenCodeAixLaunchError({ reason: "state-unavailable", cause }),
+        ),
+      );
 
     const environment: NodeJS.ProcessEnv = { ...input.environment };
     for (const name of HOST_CREDENTIAL_ENV) delete environment[name];

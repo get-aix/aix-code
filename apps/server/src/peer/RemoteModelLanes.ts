@@ -131,6 +131,7 @@ export const authorizeRemoteLaneLaunch = Effect.fn("RemoteModelLanes.authorizeRe
           messageRoles: [],
         })
         .pipe(
+          Effect.tapError(Effect.logWarning),
           Effect.mapError(
             () =>
               new OrchestratorMcpFailure({
@@ -166,6 +167,7 @@ export const authorizeRemoteLaneLaunch = Effect.fn("RemoteModelLanes.authorizeRe
           grantConsumedAt: now,
         })
         .pipe(
+          Effect.tapError(Effect.logWarning),
           Effect.mapError(
             () =>
               new OrchestratorMcpFailure({

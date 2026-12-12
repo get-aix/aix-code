@@ -186,7 +186,11 @@ function WorkUsageLimitsRows({
             <View className="min-w-0 flex-1 flex-row items-center gap-1">
               <Text
                 numberOfLines={1}
-                className={`${index === 0 ? "text-sm font-t3-medium text-foreground" : "text-xs text-foreground-muted"}`}
+                className={
+                  index === 0
+                    ? "text-sm font-t3-medium text-foreground"
+                    : "text-xs text-foreground-muted"
+                }
               >
                 {reportAccountLabel(account)}
               </Text>

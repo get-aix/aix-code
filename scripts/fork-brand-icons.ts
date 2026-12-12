@@ -213,7 +213,7 @@ async function replaceInterior(
   interior: Buffer,
   bodySize: number,
 ): Promise<Buffer> {
-  const { width = CANVAS, height = CANVAS } = await sharp(existing).metadata();
+  const { width, height } = await sharp(existing).metadata();
   const inset = Math.round((width - bodySize) / 2);
   const placed = await sharp({
     create: { width, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },

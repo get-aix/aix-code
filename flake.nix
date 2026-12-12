@@ -102,7 +102,7 @@
               inherit pnpm;
               inherit (old) pnpmWorkspaces;
               fetcherVersion = 5;
-              hash = "sha256-QiENwK+hDzO843NAd61/QI0McieEg/82MBmgXPJ5riM=";
+              hash = "sha256-knQiHSpNtu9qI3Ac52SGrejLsU7AXlQuZpyKH/a18Yg=";
             };
             # Register x-scheme-handler/t3code in the packaged .desktop file
             # so t3code:// sign-in callbacks work out of the box on Linux.
@@ -142,7 +142,8 @@
               (old.postFixup or "")
               + lib.optionalString isLinux ''
                 # Patch Linux native addons for local speech-to-text (@transcribe-cpp),
-                # SnapShot accessibility (@crowecawcaw/xa11y), sharp, koffi, and utf-8-validate.
+                # SnapShot accessibility (@crowecawcaw/xa11y), dictation cleanup (onnxruntime-node),
+                # sharp, koffi, and utf-8-validate.
                 pnpmStore="$out/libexec/t3code/node_modules/.pnpm"
                 for module in \
                   "$pnpmStore"/@transcribe-cpp+*/node_modules/@transcribe-cpp/*/*.so* \
@@ -150,6 +151,8 @@
                   "$pnpmStore"/@img+sharp-*/node_modules/@img/*/lib/*.node \
                   "$pnpmStore"/@img+sharp-libvips-*/node_modules/@img/*/lib/*.so* \
                   "$pnpmStore"/@koromix+koffi-*/node_modules/@koromix/*/linux_*/*.node \
+                  "$pnpmStore"/onnxruntime-node@*/node_modules/onnxruntime-node/bin/napi-v6/linux/*/*.node \
+                  "$pnpmStore"/onnxruntime-node@*/node_modules/onnxruntime-node/bin/napi-v6/linux/*/*.so* \
                   "$pnpmStore"/utf-8-validate@*/node_modules/utf-8-validate/prebuilds/linux-*/utf-8-validate.node; do
                   [ -f "$module" ] || continue
                   patchelf --add-rpath "${nativeAddonLibPath}" "$module"
