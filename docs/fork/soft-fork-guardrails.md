@@ -101,10 +101,9 @@ Each rule names the reason it exists; if a reason stops holding, change the rule
   [`fork-ci-checks.cjs`](../../.github/scripts/fork-ci-checks.cjs), which the sync uses to verify
   exact-head CI before queueing releases. Renaming a job without updating that list makes the sync
   refuse to queue releases.
-- `Fork Quality` runs `vp fmt --check`, `vp lint --report-unused-disable-directives`,
-  `vp run i18n:check`, `vp run knip:check`, `node --test scripts/fork-invariants.test.mjs`,
-  typechecks for contracts, shared, client-runtime, and web, and the shared and client-runtime
-  tests. See [`fork-ci.yml`](../../.github/workflows/fork-ci.yml).
+- `Fork Quality` runs `vp run check` (format, lint, and typecheck for every package in one pass),
+  `vp run i18n:check`, `vp run knip:check`, `node --test scripts/fork-invariants.test.mjs`, and the
+  shared and client-runtime tests. See [`fork-ci.yml`](../../.github/workflows/fork-ci.yml).
 - Keep `flake.nix` with exactly one `hash = "sha256-..."` assignment under `pnpmDeps`.
   [`update-flake-pnpm-hash.mjs`](../../scripts/update-flake-pnpm-hash.mjs) rewrites that line on
   lockfile changes, and `validateSyncBranch` in

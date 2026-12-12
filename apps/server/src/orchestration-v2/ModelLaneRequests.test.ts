@@ -37,17 +37,20 @@ it.effect.each([
     Layer.provide(
       Layer.mergeAll(
         NodeCrypto.layer,
-        Layer.mock(ThreadManagementService.ThreadManagementService)({
+        Layer.succeed(ThreadManagementService.ThreadManagementService, {
           getThreadRecords: () =>
             Effect.succeed({ thread: { deletedAt: null }, turnItems: [card] }) as never,
-          dispatch: (command) =>
+          dispatch: (command: unknown) =>
             Effect.sync(() => {
               dispatched.push(command);
               return {};
             }) as never,
-        }),
-        Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-        Layer.mock(ProjectService.ProjectService)({}),
+        } as unknown as ThreadManagementService.ThreadManagementService["Service"]),
+        ProviderRegistry.layerEmpty,
+        Layer.succeed(
+          ProjectService.ProjectService,
+          {} as unknown as ProjectService.ProjectService["Service"],
+        ),
       ),
     ),
   );

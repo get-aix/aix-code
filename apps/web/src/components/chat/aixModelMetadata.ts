@@ -1,8 +1,25 @@
-import type { ServerProvider } from "@t3tools/contracts";
+import type { EnvironmentId, ProviderInstanceId, ServerProvider } from "@t3tools/contracts";
+import {
+  isAtomCommandInterrupted,
+  type AtomCommandResult,
+} from "@t3tools/client-runtime/state/runtime";
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
+
+/** Refreshes run one at a time, and only against an environment that can answer. */
+export function canStartAixCatalogRefresh(
+  environmentId: EnvironmentId | null,
+  refreshingInstanceId: ProviderInstanceId | null,
+): environmentId is EnvironmentId {
+  return environmentId !== null && refreshingInstanceId === null;
+}
+
+/** A cancelled refresh was the user's own doing, so only a real failure is reported. */
+export function aixCatalogRefreshFailed(result: AtomCommandResult<unknown, unknown>): boolean {
+  return result._tag === "Failure" && !isAtomCommandInterrupted(result);
+}
 
 export function aixCatalogStatus(
   provider: ServerProvider,
@@ -45,7 +62,7 @@ const usdPerMillion = new Intl.NumberFormat("en-US", {
 export function catalogMetadataRows(
   metadata: ServerProvider["models"][number]["catalogMetadata"],
   resolve: MessageResolver = m,
-  locale: string | undefined = undefined,
+  locale?: string,
 ): ReadonlyArray<{ readonly label: string; readonly value: string }> {
   const unknown = resolve(msg("Unknown"));
   const price = (value: number | undefined) =>

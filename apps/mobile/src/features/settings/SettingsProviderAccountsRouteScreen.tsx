@@ -23,6 +23,7 @@ import { m } from "../../i18n/messages";
 import type { MenuAction } from "@react-native-menu/menu";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { ProviderIcon } from "../../components/ProviderIcon";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { Menu } from "../../components/ui/Menu";
@@ -189,11 +190,12 @@ function EnvironmentProviders({
       ) : null}
       {hierarchy.scope === "work"
         ? null
-        : visibleClaudeAccounts.map((provider) => (
+        : visibleClaudeAccounts.map((provider, index) => (
             <ClaudeAccount
               key={provider.instanceId}
               environment={environment}
               provider={provider}
+              divider={visibleAccounts.length + index > 0}
             />
           ))}
       {canAddClaude && hierarchy.scope === "personal" ? (
@@ -379,8 +381,9 @@ function ProviderAccount({
                 : usesCredentials
                   ? gt`Connect to load models`
                   : gt`Not signed in`;
+  const providerName = PROVIDER_DISPLAY_NAMES[provider.driver] ?? String(provider.driver);
   const rowLabels = providerSettingsRowLabels({
-    driverLabel: PROVIDER_DISPLAY_NAMES[provider.driver] ?? String(provider.driver),
+    driverLabel: providerName,
     displayName: provider.displayName,
     isAix: provider.aixProfile !== undefined,
     version: provider.version,
@@ -388,6 +391,11 @@ function ProviderAccount({
     accountSource: signedIn ? (provider.auth.label ?? provider.auth.type) : undefined,
   });
   const name = `${rowLabels.title}${rowLabels.version ? ` ${rowLabels.version}` : ""}`;
+  // A renamed provider keeps its type in the status line, as upstream does.
+  const summaryStatus =
+    rowLabels.title === providerName || provider.driver === "acpRegistry"
+      ? rowLabels.detail
+      : [providerName, rowLabels.detail].filter(Boolean).join(" · ");
   // A provider with several sign-in methods picks one from a menu on the same control.
   const methodActions: MenuAction[] = methods.map((method) => ({
     id: `method:${method.id}`,
@@ -542,7 +550,10 @@ function ProviderAccount({
             : "min-h-16 flex-row items-center gap-3 px-4 py-3"
         }
       >
-        <ProviderAccountSummary key={email} name={name} status={rowLabels.detail} email={email} />
+        <View className="min-w-0 shrink grow flex-row items-center gap-3">
+          <ProviderIcon provider={provider.driver} iconUrl={provider.iconUrl} size={22} />
+          <ProviderAccountSummary key={email} name={name} status={summaryStatus} email={email} />
+        </View>
         {trailing}
       </View>
       {interaction?.type === "deviceCode" ||

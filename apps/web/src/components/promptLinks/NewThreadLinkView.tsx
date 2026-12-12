@@ -6,6 +6,7 @@ import {
 } from "@t3tools/client-runtime/environment";
 import { m } from "~/i18n/messages";
 import {
+  canCreateProjectInEnvironment,
   getAddProjectInitialQuery,
   getCloneDestinationPath,
   getCloneDirectoryName,
@@ -75,8 +76,7 @@ type LinkLaunch =
       readonly thread: Pick<ReturnType<typeof useThreadShells>[number], "environmentId" | "id">;
     }
   | { readonly kind: "draft"; readonly project: EnvironmentProject }
-  | { readonly kind: "scratch" }
-  | { readonly kind: "settled" };
+  | { readonly kind: "scratch" };
 
 const openedLinkKeys = new Set<string>();
 
@@ -152,6 +152,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       replace: true,
     }).catch(() => null);
     if (opened === null) {
+      openedLinkKeys.delete(locationKey);
       setState({ status: "failed", message: gt`T3 Code could not open a new thread.` });
       return;
     }
@@ -193,6 +194,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     const environmentId = scratchEnvironmentId(lastActiveEnvironmentId());
     const project = environmentId === null ? null : await openScratchProject(environmentId);
     if (project === null) {
+      openedLinkKeys.delete(locationKey);
       setState({
         status: "failed",
         message: gt`None of your machines can start a thread without a project right now.`,
@@ -208,8 +210,20 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
   };
 
   const cloneRepository = async (repository: PromptLinkRepository) => {
-    const environmentId = lastActiveEnvironmentId();
-    const environment = environments.find((entry) => entry.environmentId === environmentId);
+    const canClone = (entry: (typeof environments)[number]) =>
+      canCreateProjectInEnvironment(entry.connection.phase) &&
+      entry.serverConfig?.newProjectsRoot != null;
+    const lastActiveId = lastActiveEnvironmentId();
+    const lastActive = environments.find((entry) => entry.environmentId === lastActiveId);
+    // Without thread history or a local server, the only machine that can clone is the clear choice.
+    const cloneable = environments.filter(canClone);
+    const environment =
+      lastActive !== undefined && canClone(lastActive)
+        ? lastActive
+        : cloneable.length === 1
+          ? cloneable[0]
+          : undefined;
+    const environmentId = environment?.environmentId ?? null;
     const serverConfig = environment?.serverConfig ?? null;
     const newProjectsRoot = serverConfig?.newProjectsRoot ?? null;
     if (environmentId === null || serverConfig === null || newProjectsRoot === null) {
@@ -313,10 +327,8 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       setLaunch({ kind: "scratch" });
     } else if (project === undefined) {
       setState({ status: "missing-repository", repository });
-      setLaunch({ kind: "settled" });
     } else if (link.kind === "pull-request") {
       setState({ status: "pull-request-checkout", project });
-      setLaunch({ kind: "settled" });
     } else {
       setLaunch({ kind: "draft", project });
     }
@@ -341,7 +353,6 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       case "draft":
         void openDraft(next.project);
         return;
-      case "settled":
     }
   });
 
@@ -406,6 +417,7 @@ function PullRequestLinkCheckout({
   readonly link: Extract<NewThreadLink, { kind: "pull-request" }>;
   readonly project: EnvironmentProject;
 }) {
+  const locationKey = useLocation({ select: (location) => location.state.__TSR_key ?? "" });
   const { handoff, startHandoff } = usePullRequestHandoffs({
     environmentId: project.environmentId,
     detail: {
@@ -431,12 +443,14 @@ function PullRequestLinkCheckout({
       <Button
         size="sm"
         disabled={handoff !== null}
-        onClick={() =>
-          void startHandoff(
+        onClick={async () => {
+          openedLinkKeys.add(locationKey);
+          const result = await startHandoff(
             "prompt-link",
             link.prompt === null ? null : { prompt: link.prompt.text },
-          )
-        }
+          );
+          if (result === "failed") openedLinkKeys.delete(locationKey);
+        }}
       >
         {handoff !== null ? gt`Checking out...` : gt`Check out`}
       </Button>

@@ -26,7 +26,10 @@ const FailureReason = Schema.Literals([
 
 export class AixDiscoveryError extends Schema.TaggedError<AixDiscoveryError>()(
   "AixDiscoveryError",
-  { reason: FailureReason },
+  {
+    reason: FailureReason,
+    cause: Schema.optional(Schema.Defect()),
+  },
 ) {}
 
 const Profile = Schema.Struct({
@@ -117,7 +120,7 @@ export type AixCatalogModel = typeof CatalogModel.Type;
 export type AixBudgetLayer = typeof BudgetLayer.Type;
 export type AixBudgetStatus = typeof BudgetStatus.Type;
 
-export type AixProfile = Schema.Schema.Type<typeof Profile>;
+export type AixProfile = typeof Profile.Type;
 export type AixModel = { readonly id: string };
 export type AixEndpointKind = "anthropic" | "litellm" | "unknown";
 
@@ -249,6 +252,8 @@ const decodeSpendEnvelope = Schema.decodeUnknownEffect(SpendEnvelope);
 
 const parseJson = Effect.fn("AixDiscovery.parseJson")(function* (output: string) {
   return yield* decodeJsonUnknown(output).pipe(
+    // JSON parse errors quote the input, and `aix env` output carries credentials.
+    // oxlint-disable-next-line t3code/require-error-cause -- the cause would leak credentials
     Effect.mapError(() => new AixDiscoveryError({ reason: "invalid-json" })),
   );
 });
@@ -257,7 +262,7 @@ export const listProfiles = Effect.fn("AixDiscovery.listProfiles")(function* () 
   const output = yield* runAix(["profiles", "--json"]);
   const json = yield* parseJson(output);
   const envelope = yield* decodeProfilesEnvelope(json).pipe(
-    Effect.mapError(() => new AixDiscoveryError({ reason: "invalid-schema" })),
+    Effect.mapError((cause) => new AixDiscoveryError({ reason: "invalid-schema", cause })),
   );
   return envelope.data;
 });
@@ -266,7 +271,7 @@ export const listModels = Effect.fn("AixDiscovery.listModels")(function* (profil
   const output = yield* runAix(["--json", "models", profileName]);
   const json = yield* parseJson(output);
   const envelope = yield* decodeModelsEnvelope(json).pipe(
-    Effect.mapError(() => new AixDiscoveryError({ reason: "invalid-schema" })),
+    Effect.mapError((cause) => new AixDiscoveryError({ reason: "invalid-schema", cause })),
   );
   return envelope.data.models;
 });
@@ -291,7 +296,7 @@ export const listCatalog = Effect.fn("AixDiscovery.listCatalog")(function* (
   );
   const json = yield* parseJson(output);
   const envelope = yield* decodeCatalogEnvelope(json).pipe(
-    Effect.mapError(() => new AixDiscoveryError({ reason: "invalid-schema" })),
+    Effect.mapError((cause) => new AixDiscoveryError({ reason: "invalid-schema", cause })),
   );
   // Without /v2/model/info the gateway is not LiteLLM; an unknown gateway is never assumed.
   if (!envelope.data.sources.model_info) {
@@ -317,7 +322,7 @@ export const readBudget = Effect.fn("AixDiscovery.readBudget")(function* (profil
   );
   const json = yield* parseJson(output);
   const envelope = yield* decodeSpendEnvelope(json).pipe(
-    Effect.mapError(() => new AixDiscoveryError({ reason: "invalid-schema" })),
+    Effect.mapError((cause) => new AixDiscoveryError({ reason: "invalid-schema", cause })),
   );
   return envelope.data;
 });
@@ -363,6 +368,7 @@ export const resolveEnvironment = Effect.fn("AixDiscovery.resolveEnvironment")(f
   const output = yield* runAix(["env", profileName, "--format", "json"]);
   const json = yield* parseJson(output);
   const environment = yield* decodeEnvironmentJson(json).pipe(
+    // oxlint-disable-next-line t3code/require-error-cause -- schema issues quote the credential values
     Effect.mapError(() => new AixDiscoveryError({ reason: "invalid-schema" })),
   );
   if (environment.AIX_PROFILE !== profileName) {

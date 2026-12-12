@@ -332,6 +332,7 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
             ),
             Effect.mapError(
               () =>
+                // oxlint-disable-next-line t3code/require-error-cause -- The cause carries the profile's resolved credentials, and this error is serialized; ClaudeTextGeneration.test.ts keeps them out of it.
                 new TextGenerationError({
                   operation,
                   detail: "Claude profile credentials could not be refreshed.",
@@ -369,10 +370,11 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
           Effect.provideService(FileSystem.FileSystem, fileSystem),
           Effect.provideService(Path.Path, path),
           Effect.mapError(
-            () =>
+            (cause) =>
               new TextGenerationError({
                 operation,
                 detail: "Claude settings contain conflicting authentication values.",
+                cause,
               }),
           ),
         );
@@ -559,5 +561,6 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
     "ClaudeTextGeneration",
     <S extends Schema.Top>(request: TextGenerationOperations.Request<S>) =>
       Effect.scoped(runClaudeJson(request)),
+    { enforcesOutputSchema: true },
   );
 });

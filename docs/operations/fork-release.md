@@ -77,14 +77,14 @@ Local checks for a release commit, each run from the package directory:
 # apps/server
 vp test run src/aix src/provider/AixDiscovery.test.ts src/provider/CodexAixLaunch.test.ts \
   src/provider/OpenCodeAixLaunch.test.ts src/provider/Drivers/OpenCodeAixDriver.test.ts \
-  src/provider/Drivers/ClaudeHome.test.ts src/orchestration-v2/testkit/ProviderSwitch.integration.test.ts
+  src/provider/Drivers/ClaudeHome.test.ts src/orchestration-v2/story/specs/aix-profiles.story.ts
 # packages/contracts, packages/client-runtime, apps/web, apps/mobile
 vp test run
 # repository root
 node --test scripts/upstream-stable-sync.test.mjs
 ```
 
-Each package also has `vp run typecheck`. On NixOS, you can use the minimal
+`vp run check` at the repository root checks formatting, lint, and types for every package. On NixOS, you can use the minimal
 [devenv shell](./devenv.md) for Node.js, pnpm, and native build libraries.
 
 ## Fork fixes between upstream releases
@@ -219,7 +219,7 @@ change:
 | aix models use standard provider DTOs; clients ignore the extra fields | `packages/contracts/src/server.test.ts`, the `aixDesiredInstances` decode test in `ProviderInstanceSync.test.ts`, `apps/mobile/src/lib/modelOptions.test.ts`, and the [mobile protocol notes](../fork/mobile-protocol-compatibility.md) |
 | Fork and upstream web clients and servers interoperate                 | A live two-way matrix against upstream `449deb635e`: pairing, thread continuation, model picker, new thread, provider refresh                                                                                                           |
 | Native agent and model pairs                                           | [Native agent compatibility report](../fork/t01-native-agent-spike.md) and `apps/server/src/aix/ModelRouting.test.ts`                                                                                                                   |
-| Profile and model switching, with no silent fallback                   | `apps/server/src/orchestration-v2/testkit/ProviderSwitch.integration.test.ts` (aix cases)                                                                                                                                               |
+| Profile and model switching, with no silent fallback                   | `apps/server/src/orchestration-v2/story/specs/aix-profiles.story.ts`                                                                                                                                                                    |
 | Work/Personal never touches server state                               | `packages/client-runtime/src/environment/scope.test.ts`, the Android scope tests, and a live two-environment web scenario                                                                                                               |
 
 The Android APK and Windows installer still need manual install and acceptance checks on the user's

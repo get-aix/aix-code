@@ -1,6 +1,6 @@
 import appCss from "../../index.css?inline";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
@@ -9,19 +9,15 @@ import { EnvironmentScopeSwitcher } from "./EnvironmentScopeSwitcher";
 
 void appCss;
 
-vi.mock("../../hooks/useSettings", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../hooks/useSettings")>();
-  return {
-    ...actual,
-    updateClientSettings: (patch: Partial<ReturnType<typeof actual.getClientSettings>>) =>
-      actual.persistClientSettingsPatch(patch, async () => {}),
-  };
-});
+const CLIENT_SETTINGS_STORAGE_KEY = "t3code:client-settings:v1";
+
 describe("EnvironmentScopeSwitcher", () => {
   it("switches scope by keyboard without overflowing a narrow sidebar", async () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
+    // The switch persists to browser storage through the real local API, so the test clears it.
+    stack.defer(() => localStorage.removeItem(CLIENT_SETTINGS_STORAGE_KEY));
     __setClientSettingsForTests({
       ...DEFAULT_CLIENT_SETTINGS,
     });

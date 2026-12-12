@@ -1,6 +1,18 @@
-import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type ServerProvider,
+} from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
-import { aixCatalogStatus, catalogMetadataRows } from "./aixModelMetadata";
+import {
+  aixCatalogRefreshFailed,
+  aixCatalogStatus,
+  canStartAixCatalogRefresh,
+  catalogMetadataRows,
+} from "./aixModelMetadata";
 
 function provider(overrides: Partial<ServerProvider> = {}): ServerProvider {
   return {
@@ -77,6 +89,22 @@ describe("aix model picker metadata", () => {
       { label: "Output", value: "Unknown" },
       { label: "Reasoning", value: "Unknown" },
     ]);
+  });
+
+  it("starts a catalog refresh only against an environment with none in flight", () => {
+    const environmentId = EnvironmentId.make("aix-test");
+    const instanceId = ProviderInstanceId.make("aix-codex-work");
+    expect(canStartAixCatalogRefresh(null, null)).toBe(false);
+    expect(canStartAixCatalogRefresh(environmentId, instanceId)).toBe(false);
+    expect(canStartAixCatalogRefresh(environmentId, null)).toBe(true);
+  });
+
+  it("reports a refresh only when it failed and was not cancelled", () => {
+    expect(aixCatalogRefreshFailed(AsyncResult.success(undefined))).toBe(false);
+    expect(aixCatalogRefreshFailed(AsyncResult.failure(Cause.interrupt()))).toBe(false);
+    expect(
+      aixCatalogRefreshFailed(AsyncResult.failure(Cause.fail(new Error("refresh failed")))),
+    ).toBe(true);
   });
 
   it("shows supplied prices per million, family, context, output, and reasoning", () => {

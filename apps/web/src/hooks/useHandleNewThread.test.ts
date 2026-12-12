@@ -17,6 +17,7 @@ const testState = vi.hoisted(() => {
   let providers: ReadonlyArray<{
     readonly instanceId: string;
     readonly driver: string;
+    readonly aixProfile?: string;
     readonly enabled: boolean;
     readonly installed: boolean;
     readonly status: string;
@@ -50,6 +51,7 @@ const testState = vi.hoisted(() => {
     readonly itemCount: 0;
     readonly runtime: null;
   } | null = null;
+  let openDraftGroup: { readonly id: string; readonly name: string } | undefined;
   let draftHasExplicitModelPick = false;
   const router = {
     state: {
@@ -76,6 +78,7 @@ const testState = vi.hoisted(() => {
             createdAt: "2026-01-01T00:00:00.000Z",
             runtimeMode: "full-access",
             interactionMode: "default",
+            ...(openDraftGroup ? { group: openDraftGroup } : {}),
           },
     ),
     getDraftThread: vi.fn(() => null),
@@ -154,8 +157,9 @@ const testState = vi.hoisted(() => {
         ...(explicit ? { modelSelectionExplicit: true } : {}),
       };
     },
-    openEmptyDraft(draftId: string) {
+    openEmptyDraft(draftId: string, group?: typeof openDraftGroup) {
       openDraftRoute = { kind: "draft", draftId };
+      openDraftGroup = group;
     },
     get targetSettings() {
       return targetSettings;
@@ -180,6 +184,7 @@ const testState = vi.hoisted(() => {
       sourceComposer = null;
       forceUsageFallback = false;
       serverConfigsLoaded = true;
+      openDraftGroup = undefined;
       draftHasExplicitModelPick = false;
       draftSession = {
         environmentId: "environment-ssh",
@@ -355,7 +360,7 @@ vi.mock("../providerInstances", () => ({
   resolveDefaultProviderModelSelection: () => null,
   resolveProjectDefaultProviderModelSelection: (entries: typeof testState.providers) => {
     const provider = entries.find(
-      (entry) => !entry.instanceId.startsWith("aix-") && entry.enabled && entry.status === "ready",
+      (entry) => entry.aixProfile === undefined && entry.enabled && entry.status === "ready",
     );
     const model = provider?.models.find((candidate) => candidate.isDefault) ?? provider?.models[0];
     return provider && model ? { instanceId: provider.instanceId, model: model.slug } : null;
@@ -568,6 +573,7 @@ describe("useNewThreadHandler", () => {
       {
         instanceId: "aix-codex-team",
         driver: "codex",
+        aixProfile: "team",
         enabled: true,
         installed: true,
         status: "ready",
@@ -658,6 +664,37 @@ describe("useNewThreadHandler", () => {
       "draft-open",
       "Read the playbook. ",
     );
+  });
+});
+
+describe("useNewThreadHandler with a thread group", () => {
+  const projectRef = { environmentId: "environment-ssh", projectId: "project-remote" } as never;
+  const group = { id: "group-1", name: "Launch" };
+
+  it.each([
+    // An ordinary New thread never takes over the group's open draft, nor the reverse.
+    { name: "an ordinary thread from a group draft", open: group, ask: undefined, reuses: false },
+    { name: "a group thread from an ordinary draft", open: undefined, ask: group, reuses: false },
+    {
+      name: "a group thread from another group's draft",
+      open: { ...group, id: "group-2" },
+      ask: group,
+      reuses: false,
+    },
+    { name: "a group thread from that group's draft", open: group, ask: group, reuses: true },
+  ])("$name reuses the open empty draft: $reuses", async ({ open, ask, reuses }) => {
+    testState.reset(null);
+    testState.openEmptyDraft("draft-open", open);
+
+    const opened = await useNewThreadHandler()(projectRef, ask ? { group: ask } : undefined);
+
+    expect(opened?.draftId).toBe(reuses ? "draft-open" : "draft-delayed");
+    expect(testState.draftStore.getDraftSessionByLogicalProjectKey).toHaveBeenLastCalledWith(
+      "remote-project",
+      ask?.id,
+    );
+    const written = testState.draftStore.setLogicalProjectDraftThreadId.mock.lastCall?.[3];
+    expect(written?.group).toEqual(reuses ? undefined : ask);
   });
 });
 

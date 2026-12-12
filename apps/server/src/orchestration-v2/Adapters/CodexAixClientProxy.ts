@@ -13,7 +13,10 @@ import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter"
 
 export class CodexAixRotationError extends Schema.TaggedError<CodexAixRotationError>()(
   "CodexAixRotationError",
-  { reason: Schema.Literals(["active-work", "restart-failed"]) },
+  {
+    reason: Schema.Literals(["active-work", "restart-failed"]),
+    cause: Schema.optional(Schema.Defect()),
+  },
 ) {
   override get message(): string {
     return this.reason === "active-work"
@@ -201,7 +204,9 @@ export const makeCodexAixClientRotation = (input: {
     if (activeLaunch === undefined) return;
     const refreshed = yield* input
       .resolveLaunch()
-      .pipe(Effect.mapError(() => new CodexAixRotationError({ reason: "restart-failed" })));
+      .pipe(
+        Effect.mapError((cause) => new CodexAixRotationError({ reason: "restart-failed", cause })),
+      );
     if (
       activeLaunch.environment.T3_AIX_API_KEY === refreshed.environment.T3_AIX_API_KEY &&
       activeLaunch.configArgs.join("\0") === refreshed.configArgs.join("\0")
@@ -216,12 +221,12 @@ export const makeCodexAixClientRotation = (input: {
     const currentClient = yield* input.client.current;
     const nextClient = yield* input.openClient(refreshed).pipe(
       Effect.provideService(Scope.Scope, nextScope),
-      Effect.mapError(() => new CodexAixRotationError({ reason: "restart-failed" })),
+      Effect.mapError((cause) => new CodexAixRotationError({ reason: "restart-failed", cause })),
       Effect.onError(() => Scope.close(nextScope, Exit.void).pipe(Effect.ignore)),
     );
     yield* input.client.prepare(nextClient).pipe(
       Effect.andThen(input.initialize(nextClient)),
-      Effect.mapError(() => new CodexAixRotationError({ reason: "restart-failed" })),
+      Effect.mapError((cause) => new CodexAixRotationError({ reason: "restart-failed", cause })),
       Effect.onError(() => Scope.close(nextScope, Exit.void).pipe(Effect.ignore)),
     );
     const previousScope = input.getClientScope();

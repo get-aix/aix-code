@@ -45,7 +45,7 @@ import { takeOpenTarget, useComposerMenuProps } from "./composerEventScope";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
+import { aixCatalogRefreshFailed, canStartAixCatalogRefresh } from "./aixModelMetadata";
 import { toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -130,6 +130,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   triggerAriaLabel?: string;
   onOpenChange?: (open: boolean) => void;
   onOpenProviderSetup?: (instanceId: ProviderInstanceId) => void;
+  /** Shows a + under the provider rail; the picker closes before this runs. */
+  onAddProvider?: () => void;
   getModelDisabledReason?: (instanceId: ProviderInstanceId, model: string) => string | null;
   onInstanceModelChange: (instanceId: ProviderInstanceId, model: string) => void;
   /** Shown after the model name inside the same trigger, such as the effort level. */
@@ -170,12 +172,12 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   }, [isMenuOpen]);
   const refreshAixCatalog = (instanceId: ProviderInstanceId) => {
     const environmentId = props.environmentId;
-    if (environmentId === null || refreshingAixInstanceId !== null) return;
+    if (!canStartAixCatalogRefresh(environmentId, refreshingAixInstanceId)) return;
     setRefreshingAixInstanceId(instanceId);
     void refreshProviders({ environmentId, input: { instanceId, refreshModels: true } }).then(
       (result) => {
         setRefreshingAixInstanceId(null);
-        if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+        if (aixCatalogRefreshFailed(result)) {
           toastManager.add({
             type: "error",
             title: m(msg("Could not refresh aix catalogs")),
@@ -415,6 +417,14 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       terminalOpen={props.terminalOpen ?? false}
       onRequestClose={() => setIsMenuOpen(false)}
       {...(props.onOpenProviderSetup ? { onOpenProviderSetup: props.onOpenProviderSetup } : {})}
+      {...(props.onAddProvider
+        ? {
+            onAddProvider: () => {
+              setIsMenuOpen(false);
+              props.onAddProvider?.();
+            },
+          }
+        : {})}
       getModelDisabledReason={(instanceId, model) =>
         props.disabled
           ? gt`Model picker is disabled`

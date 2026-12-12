@@ -136,13 +136,13 @@ Upstream workflow files stay untouched in git and are disabled in GitHub reposit
 (`.github/workflows/fork-ci.yml`) on GitHub-hosted `ubuntu-latest` runners without upstream secrets,
 Blacksmith runners, store publishing, or iOS builds:
 
-| Surface | Fork CI checks                                                                          | Local command                                                                                            |
-| ------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Quality | Format, lint, i18n check, knip check, shared/web typecheck, shared/client-runtime tests | `vp fmt --check`, `vp lint --report-unused-disable-directives`, `vp run i18n:check`, `vp run knip:check` |
-| Server  | Typecheck, server tests, and contracts tests                                            | `vp run --filter t3 typecheck` and `vp run --filter t3 test`                                             |
-| Web     | Production build and web tests                                                          | `vp run --filter @t3tools/web build` and `vp run --filter @t3tools/web test`                             |
-| Desktop | Linux desktop pipeline build and preload verification                                   | `vp run --filter @t3tools/desktop ensure:electron`, then `vp run build:desktop`                          |
-| Mobile  | Typecheck and unit/React test projects; no native build                                 | `vp run --filter @t3tools/mobile typecheck` and `vp run --filter @t3tools/mobile test`                   |
+| Surface | Fork CI checks                                                                              | Local command                                                                   |
+| ------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Quality | Format, lint and typecheck in one pass, i18n check, knip check, shared/client-runtime tests | `vp run check`, `vp run i18n:check`, `vp run knip:check`                        |
+| Server  | Server tests and contracts tests                                                            | `vp run --filter t3 test`                                                       |
+| Web     | Production build and web tests                                                              | `vp run --filter @t3tools/web build` and `vp run --filter @t3tools/web test`    |
+| Desktop | Linux desktop pipeline build and preload verification                                       | `vp run --filter @t3tools/desktop ensure:electron`, then `vp run build:desktop` |
+| Mobile  | Unit/React test projects; no native build                                                   | `vp run --filter @t3tools/mobile test`                                          |
 
 The mobile test task runs the unit and React projects. The signed Android APK has its own workflow,
 described in the [Android APK guide](../operations/android-fork-apk.md); `Fork Release`
