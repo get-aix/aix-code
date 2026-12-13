@@ -17,7 +17,6 @@
         "x86_64-linux"
         "aarch64-linux"
         "aarch64-darwin"
-        "x86_64-darwin"
       ];
       forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
       revision = builtins.substring 0 7 (self.rev or "working-tree");
@@ -215,7 +214,7 @@
             };
           };
 
-          # llm-agents.nix has no x86_64-darwin and not every CLI; fall back to nixpkgs there.
+          # llm-agents.nix does not package every CLI; fall back to nixpkgs for the rest.
           agentPkgs = llm-agents.packages.${system} or { };
           agentCli = name: fallback: agentPkgs.${name} or fallback;
 
