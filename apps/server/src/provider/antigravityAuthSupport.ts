@@ -1,7 +1,11 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's symlink has no type argument, and Windows needs a junction to link without elevation.
 import * as NodeFSP from "node:fs/promises";
 
-import type { AntigravityAuthMethod, ProviderInstanceId } from "@t3tools/contracts";
+import {
+  AntigravitySandboxPermissions,
+  type AntigravityAuthMethod,
+  type ProviderInstanceId,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveNodeExecutable, nodeRuntimeUnavailableMessage } from "@t3tools/shared/nodeRuntime";
 import * as Digest from "effect/crypto/Digest";
@@ -39,18 +43,14 @@ const maxStdoutLineBytes = 16 * 1024 * 1024;
 const authPrefixBytes = new TextEncoder().encode(ANTIGRAVITY_AUTH_STDOUT_PREFIX);
 const decodeUrl = Schema.decodeUnknownEffect(Schema.URLFromString);
 const decodeBrowserHelperUrl = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.String));
-const SandboxPermissions = Schema.Struct({
-  allow: Schema.optional(Schema.Array(Schema.String)),
-  ask: Schema.optional(Schema.Array(Schema.String)),
-  deny: Schema.optional(Schema.Array(Schema.String)),
-});
-type SandboxPermissions = typeof SandboxPermissions.Type;
 const decodeUserCliSettings = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(Schema.Struct({ permissions: Schema.optional(SandboxPermissions) })),
+  Schema.fromJsonString(
+    Schema.Struct({ permissions: Schema.optionalKey(AntigravitySandboxPermissions) }),
+  ),
 );
 const ProfileSettingsFile = Schema.Struct({
   auth: Schema.Struct({ type: Schema.String }),
-  permissions: Schema.optional(SandboxPermissions),
+  permissions: Schema.optionalKey(AntigravitySandboxPermissions),
   gcp: Schema.optional(
     Schema.Struct({
       project: Schema.optional(Schema.String),
@@ -175,7 +175,7 @@ export function antigravityAuthConfigIssue(auth: AntigravityAuthConfig): string 
  */
 function antigravityProfileSettings(
   auth: AntigravityAuthConfig,
-  permissions: SandboxPermissions | undefined,
+  permissions: AntigravitySandboxPermissions | undefined,
 ): string {
   const gcp = {
     ...(auth.gcpProject ? { project: auth.gcpProject } : {}),
@@ -310,7 +310,11 @@ const nixosSandboxPaths = ["/nix", "/run/current-system", "/etc/static"] as cons
  * shell command fails on NixOS (NixOS/nixpkgs#593591).
  */
 const resolveAntigravitySandboxPermissions = Effect.fn("resolveAntigravitySandboxPermissions")(
-  function* (platform: NodeJS.Platform, userHome: string) {
+  function* (
+    platform: NodeJS.Platform,
+    userHome: string,
+    instancePermissions?: AntigravitySandboxPermissions,
+  ) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const user = yield* fs
@@ -318,7 +322,7 @@ const resolveAntigravitySandboxPermissions = Effect.fn("resolveAntigravitySandbo
       .pipe(
         Effect.flatMap(decodeUserCliSettings),
         Effect.map((settings) => settings.permissions ?? {}),
-        Effect.orElseSucceed((): SandboxPermissions => ({})),
+        Effect.orElseSucceed((): AntigravitySandboxPermissions => ({})),
       );
     const nixosAllow: Array<string> = [];
     if (
@@ -331,11 +335,15 @@ const resolveAntigravitySandboxPermissions = Effect.fn("resolveAntigravitySandbo
         }
       }
     }
-    const allow = [...new Set([...(user.allow ?? []), ...nixosAllow])];
-    const permissions: SandboxPermissions = {
+    const allow = [
+      ...new Set([...(user.allow ?? []), ...nixosAllow, ...(instancePermissions?.allow ?? [])]),
+    ];
+    const ask = [...new Set([...(user.ask ?? []), ...(instancePermissions?.ask ?? [])])];
+    const deny = [...new Set([...(user.deny ?? []), ...(instancePermissions?.deny ?? [])])];
+    const permissions: AntigravitySandboxPermissions = {
       ...(allow.length > 0 ? { allow } : {}),
-      ...(user.ask === undefined ? {} : { ask: user.ask }),
-      ...(user.deny === undefined ? {} : { deny: user.deny }),
+      ...(ask.length > 0 ? { ask } : {}),
+      ...(deny.length > 0 ? { deny } : {}),
     };
     return Object.keys(permissions).length > 0 ? permissions : undefined;
   },
@@ -529,6 +537,7 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
   readonly platform?: NodeJS.Platform;
   readonly auth?: AntigravityAuthConfig;
   readonly userHome?: string;
+  readonly permissions?: AntigravitySandboxPermissions;
 }) {
   const auth = input.auth ?? ANTIGRAVITY_PERSONAL_AUTH;
   const fs = yield* FileSystem.FileSystem;
@@ -638,7 +647,11 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
         );
     }
   }
-  const permissions = yield* resolveAntigravitySandboxPermissions(platform, userHome);
+  const permissions = yield* resolveAntigravitySandboxPermissions(
+    platform,
+    userHome,
+    input.permissions,
+  );
   yield* fs
     .writeFileString(
       path.join(acpDirectory, "settings.json"),

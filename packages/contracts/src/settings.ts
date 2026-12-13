@@ -939,6 +939,13 @@ const antigravityGcpFieldVisibility = {
   values: ["oauth-business", "agent-platform"],
 } satisfies ProviderSettingsFormAnnotation["visibleWhen"];
 
+export const AntigravitySandboxPermissions = Schema.Struct({
+  allow: Schema.optionalKey(Schema.Array(Schema.String)),
+  ask: Schema.optionalKey(Schema.Array(Schema.String)),
+  deny: Schema.optionalKey(Schema.Array(Schema.String)),
+});
+export type AntigravitySandboxPermissions = typeof AntigravitySandboxPermissions.Type;
+
 export const AntigravitySettings = makeProviderSettingsSchema(
   {
     aixProfile: Schema.optionalKey(Schema.String).pipe(
@@ -1007,6 +1014,9 @@ export const AntigravitySettings = makeProviderSettingsSchema(
         description: "Custom ACP executable. Leave empty to select automatically.",
         providerSettingsForm: { placeholder: "Automatic", clearWhenEmpty: "persist" },
       }),
+    ),
+    permissions: Schema.optionalKey(AntigravitySandboxPermissions).pipe(
+      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
     customModels: Schema.Array(CustomModelSetting).pipe(
       Schema.withDecodingDefault(Effect.succeed([])),

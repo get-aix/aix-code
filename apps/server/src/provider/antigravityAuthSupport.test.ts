@@ -680,4 +680,117 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       });
     }),
   );
+
+  caTest(
+    "merges per-instance sandbox permissions with user and NixOS rules without affecting other instances",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const directory = yield* fs.makeTempDirectoryScoped();
+        const userHome = path.join(directory, "home");
+        const emptyUserHome = path.join(directory, "empty-home");
+        yield* fs.makeDirectory(path.join(userHome, ".gemini", "antigravity-cli"), {
+          recursive: true,
+        });
+        yield* fs.writeFileString(
+          path.join(userHome, ".gemini", "antigravity-cli", "settings.json"),
+          encodeUnknownJson({
+            permissions: {
+              allow: ["read_file(/opt)", "read_file(/nix)"],
+              ask: ["run(curl)"],
+              deny: ["run(rm)"],
+            },
+          }),
+        );
+
+        const settingsFor = Effect.fn(function* (options: {
+          readonly name: string;
+          readonly home: string;
+          readonly hostPaths: ReadonlyArray<string>;
+          readonly permissions?: Parameters<typeof prepareAntigravityProfile>[0]["permissions"];
+        }) {
+          const profile = yield* prepareAntigravityProfile({
+            profileDirectory: path.join(directory, options.name),
+            userHome: options.home,
+            runtimeExecutablePath: process.execPath,
+            platform: "linux",
+            ...(options.permissions === undefined ? {} : { permissions: options.permissions }),
+          }).pipe(
+            Effect.provideService(FileSystem.FileSystem, {
+              ...fs,
+              exists: (candidate) =>
+                candidate.startsWith("/") && !candidate.startsWith(directory)
+                  ? Effect.succeed(options.hostPaths.includes(candidate))
+                  : fs.exists(candidate),
+            }),
+          );
+          return decodeJson(
+            yield* fs.readFileString(path.join(profile.acpDirectory, "settings.json")),
+          );
+        });
+
+        // Merges and deduplicates allow, ask, and deny with user rules and NixOS paths.
+        expect(
+          yield* settingsFor({
+            name: "review-merged",
+            home: userHome,
+            hostPaths: ["/nix/store", "/nix", "/run/current-system"],
+            permissions: {
+              allow: ["read_file(/opt)", "read_file(/srv)"],
+              ask: ["run(curl)", "run(npm publish)"],
+              deny: ["run(rm)", "run(git push)", "write_file"],
+            },
+          }),
+        ).toEqual({
+          auth: { type: "oauth-personal" },
+          permissions: {
+            allow: [
+              "read_file(/opt)",
+              "read_file(/nix)",
+              "read_file(/run/current-system)",
+              "read_file(/srv)",
+            ],
+            ask: ["run(curl)", "run(npm publish)"],
+            deny: ["run(rm)", "run(git push)", "write_file"],
+          },
+        });
+
+        // Writes instance permissions even without a user settings file or NixOS paths.
+        expect(
+          yield* settingsFor({
+            name: "review-only",
+            home: emptyUserHome,
+            hostPaths: [],
+            permissions: { deny: ["write_file", "write_file", "run(git push)"] },
+          }),
+        ).toEqual({
+          auth: { type: "oauth-personal" },
+          permissions: { deny: ["write_file", "run(git push)"] },
+        });
+
+        // Another instance without permissions does not inherit the first instance's rules.
+        expect(
+          yield* settingsFor({
+            name: "default-instance",
+            home: emptyUserHome,
+            hostPaths: [],
+          }),
+        ).toEqual({
+          auth: { type: "oauth-personal" },
+        });
+
+        // Empty instance permissions without user or NixOS rules keep `permissions` omitted.
+        expect(
+          yield* settingsFor({
+            name: "empty-instance",
+            home: emptyUserHome,
+            hostPaths: [],
+            permissions: { allow: [], ask: [], deny: [] },
+          }),
+        ).toEqual({
+          auth: { type: "oauth-personal" },
+        });
+      }),
+  );
 });

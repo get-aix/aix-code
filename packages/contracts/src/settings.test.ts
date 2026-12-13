@@ -9,6 +9,7 @@ import {
   ProviderInstanceId,
 } from "./providerInstance.ts";
 import {
+  AntigravitySettings,
   ClientSettingsPatch,
   ClientSettingsSchema,
   ClaudeSettings,
@@ -38,6 +39,7 @@ const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
+const decodeAntigravitySettings = Schema.decodeUnknownSync(AntigravitySettings);
 
 describe("ClientSettings environment scope preferences", () => {
   it("defaults old settings to Personal", () => {
@@ -362,3 +364,23 @@ it.each(["chatgpt", "openai"])(
     expect(settings.speechCorrectionWord).toBe("correct");
   },
 );
+
+describe("AntigravitySettings permissions", () => {
+  it("omits permissions by default and preserves optional allow/ask/deny lists", () => {
+    const legacy = decodeAntigravitySettings({});
+    expect(legacy.permissions).toBeUndefined();
+
+    const configured = decodeAntigravitySettings({
+      permissions: {
+        allow: ["read_file(/srv)"],
+        ask: ["run(npm publish)"],
+        deny: ["run(git push)", "write_file"],
+      },
+    });
+    expect(configured.permissions).toEqual({
+      allow: ["read_file(/srv)"],
+      ask: ["run(npm publish)"],
+      deny: ["run(git push)", "write_file"],
+    });
+  });
+});
