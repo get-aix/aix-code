@@ -2,9 +2,16 @@
   description = "Pinned Nix package for aix Code, an unofficial fork of T3 Code";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  # Provider CLIs: nixpkgs often lags several releases, which breaks new models and protocol
+  # fields. Not following our nixpkgs keeps hits on the numtide binary cache.
+  inputs.llm-agents.url = "github:numtide/llm-agents.nix";
 
   outputs =
-    { self, nixpkgs }:
+    {
+      self,
+      nixpkgs,
+      llm-agents,
+    }:
     let
       supportedSystems = [
         "x86_64-linux"
@@ -208,6 +215,10 @@
             };
           };
 
+          # llm-agents.nix has no x86_64-darwin and not every CLI; fall back to nixpkgs there.
+          agentPkgs = llm-agents.packages.${system} or { };
+          agentCli = name: fallback: agentPkgs.${name} or fallback;
+
           mkAndroidSdk =
             {
               platformVersions,
@@ -258,6 +269,13 @@
               enableKiro ? false,
               # Required by T3 Code's Antigravity provider (`agy acp`). Unfree.
               enableAntigravity ? true,
+              # Provider CLI packages, from llm-agents.nix where it has them.
+              claudeCodePackage ? agentCli "claude-code" pkgsUnfree.claude-code,
+              codexPackage ? agentCli "codex" pkgs.codex,
+              cursorCliPackage ? agentCli "cursor-agent" pkgsUnfree.cursor-cli,
+              opencodePackage ? agentCli "opencode" pkgs.opencode,
+              piPackage ? agentCli "pi" pkgs.pi-coding-agent,
+              antigravityPackage ? agentCli "antigravity-cli" pkgsUnfree.antigravity-cli,
               enableForgejo ? false,
               enableTailscale ? false,
               enableSsh ? false,
@@ -281,11 +299,18 @@
 
               # Added via --suffix PATH so system wrappers (e.g. NixOS setgid `op`,
               # system `tailscale`, `xdg-open`, or user-installed CLIs) still take precedence.
+              # Provider CLIs live here too: upstream's wrapper prepends them, which would
+              # shadow a newer CLI the user installed themselves.
               additionalRuntimePackages =
-                lib.optionals (enableXdgUtils && isLinux) [ pkgs.xdg-utils ]
-                ++ lib.optionals enablePi [ pkgs.pi-coding-agent ]
+                lib.optionals enableClaude [ claudeCodePackage ]
+                ++ lib.optionals enableCodex [ codexPackage ]
+                ++ lib.optionals enableCursor [ pkgsUnfree.code-cursor ]
+                ++ lib.optionals enableCursorCli [ cursorCliPackage ]
+                ++ lib.optionals enableOpencode [ opencodePackage ]
+                ++ lib.optionals (enableXdgUtils && isLinux) [ pkgs.xdg-utils ]
+                ++ lib.optionals enablePi [ piPackage ]
                 ++ lib.optionals enableKiro [ pkgsUnfree.kiro-cli ]
-                ++ lib.optionals enableAntigravity [ pkgsUnfree.antigravity-cli ]
+                ++ lib.optionals enableAntigravity [ antigravityPackage ]
                 ++ lib.optionals enableForgejo [
                   pkgs.tea
                   pkgs.forgejo-cli
@@ -331,24 +356,22 @@
                 {
                   t3code-unwrapped = t3codeUnwrapped;
                   t3code-resource-monitor = t3codeResourceMonitor;
+                  # Provider CLIs are added by additionalRuntimePackages instead.
+                  enableClaude = false;
+                  enableCodex = false;
+                  enableCursor = false;
+                  enableCursorCli = false;
+                  enableOpencode = false;
                   inherit
                     enableAzureDevOps
                     enableBitbucket
-                    enableClaude
-                    enableCodex
-                    enableCursor
-                    enableCursorCli
                     enableGit
                     enableGitHub
                     enableGitLab
                     enableJujutsu
-                    enableOpencode
                     enableResourceMonitor
                     ;
                 }
-                // lib.optionalAttrs enableClaude { claude-code = pkgsUnfree.claude-code; }
-                // lib.optionalAttrs enableCursor { code-cursor = pkgsUnfree.code-cursor; }
-                // lib.optionalAttrs enableCursorCli { cursor-cli = pkgsUnfree.cursor-cli; }
               );
             in
             baseT3Code.overrideAttrs (old: {

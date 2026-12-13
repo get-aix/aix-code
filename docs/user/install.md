@@ -103,7 +103,10 @@ programs.t3code.package = inputs.t3code.packages.${pkgs.stdenv.hostPlatform.syst
 ```
 
 The default package includes `git`, `gh`, `codex`, `claude` (Claude Code, unfree), `agy`
-(Antigravity CLI, unfree), the resource monitor sidecar, and `cloudflared` for T3 Connect. Additional flake outputs add opt-in runtime
+(Antigravity CLI, unfree), the resource monitor sidecar, and `cloudflared` for T3 Connect. Provider
+CLIs come from [llm-agents.nix](https://github.com/numtide/llm-agents.nix), which tracks new releases
+daily, and fall back to nixpkgs where it has no package. They are appended to `PATH`, so a CLI you
+installed yourself takes precedence. Additional flake outputs add opt-in runtime
 environments: `t3code-browser` (Linux shared libraries for T3's headless browser via `nix-ld`),
 `t3code-android` (unfree Android SDK and device tools), and `t3code-full` (both). You can also customize any output with `.override`:
 
@@ -117,13 +120,20 @@ inputs.t3code.packages.${pkgs.stdenv.hostPlatform.system}.t3code.override {
 }
 ```
 
-Supported `.override` toggles cover upstream nixpkgs provider and source-control CLIs
+Supported `.override` toggles cover the provider and source-control CLIs
 (`enableClaude`, `enableCodex`, `enableOpencode`, `enableCursor`, `enableCursorCli`, `enableGit`,
 `enableGitHub`, `enableGitLab`, `enableJujutsu`, `enableBitbucket`, `enableAzureDevOps`,
 `enableResourceMonitor`) plus `enableCloudflared`, `enableXdgUtils`, `enablePi`, `enableKiro`,
 `enableAntigravity`, `enableForgejo`, `enableTailscale`, `enableSsh`, `enable1Password`, `withBrowser`, `withAndroid`,
 `androidPlatformVersions`, `androidSystemImageTypes`, `androidAbiVersions`,
-`extraRuntimePackages`, and `extraWrapArgs`.
+`extraRuntimePackages`, and `extraWrapArgs`. To swap a provider CLI build, pass `claudeCodePackage`,
+`codexPackage`, `cursorCliPackage`, `opencodePackage`, `piPackage`, or `antigravityPackage`.
+
+The CLI versions are locked in the flake. To pick up newer ones between releases, make the input
+follow your own `llm-agents` input (`inputs.t3code.inputs.llm-agents.follows = "llm-agents";`) and
+run `nix flake update llm-agents`. To download the CLIs prebuilt instead of building them, add the
+`https://cache.numtide.com` substituter with the key
+`niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=`.
 
 For the moving input, `nix flake update t3code` records the latest release branch commit in the lock
 file. For a pinned input, change the tag and update the lock file deliberately.
