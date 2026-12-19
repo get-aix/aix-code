@@ -1,8 +1,8 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { msg, useGT } from "gt-react";
+import { mSource, msg, useGT } from "gt-react";
 import { CoinsIcon } from "lucide-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { threadCostRead } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
@@ -15,7 +15,7 @@ export function threadCostBannerItem(
     readonly threadId: ThreadId;
     readonly onDismiss: () => void;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
   return {
     id: "thread-cost",

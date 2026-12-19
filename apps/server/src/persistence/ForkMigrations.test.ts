@@ -3,13 +3,32 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { hasPendingMigrations, migrationManifest, runMigrations } from "./Migrations.ts";
+import { migrationManifest, runMigrations } from "./Migrations.ts";
+import {
+  hasPendingForkMigrations,
+  hasPendingLegacyForkMigrationNormalization,
+} from "./ForkMigrations.ts";
 
 const forkNames = [
   "ProjectionProjectScope",
   "ProjectionProjectHomeAixProfile",
   "WaitingLaneRequestIndex",
 ];
+
+// Mirrors the pending check runMigrations makes. checkMigrations() is not used here: it rejects
+// the legacy fork ledgers these tests build, and the tests need their pending state.
+const hasPendingMigrations = Effect.fn("ForkMigrationsTest.hasPendingMigrations")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ readonly latestId: number | null }>`
+    SELECT MAX(migration_id) AS latestId FROM effect_sql_migrations
+  `;
+  const upstreamHead = migrationManifest.at(-1)?.[0] ?? 0;
+  return (
+    (rows[0]?.latestId ?? 0) < upstreamHead ||
+    (yield* hasPendingLegacyForkMigrationNormalization()) ||
+    (yield* hasPendingForkMigrations())
+  );
+});
 
 describe("fork migrations", () => {
   it.effect("keeps upstream migration ids through 102 and records fork migrations separately", () =>

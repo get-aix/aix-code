@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   type ClientSettings,
   type EnvironmentId,
@@ -7,14 +8,19 @@ import { useGT, useMessages } from "gt-react";
 
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useClientSettings } from "../hooks/useSettings";
-import { getProjectOrderKey } from "@t3tools/client-runtime/state/project-grouping";
-import { useProjects, useVisibleThreadShells } from "../state/entities";
-import { filterByProjectScope, filterProjectsByScope } from "@t3tools/client-runtime/environment";
+import {
+  getProjectOrderKey,
+  selectProjectGroupingSettings,
+} from "@t3tools/client-runtime/state/project-grouping";
+import { useProjects } from "../state/entities";
+import { filterProjectsByScope } from "@t3tools/client-runtime/environment";
 import { useClientEnvironmentScope } from "../environmentScope";
 import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
+import { projectIconFallbacksByKeyAtom } from "../state/projects";
+import { sortLogicalProjectsByRanks, useProjectSortRanks } from "../hooks/useSidebarProjectGroups";
 import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
 import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore";
-import { orderItemsByPreferredIds, sortLogicalProjectsForSidebar } from "./Sidebar.logic";
+import { orderItemsByPreferredIds } from "./Sidebar.logic";
 
 // Each helper reads its own source hook so the compiler caches the derived value on that
 // source. Taking the source as an argument instead leaves the helper hook-free, and the
@@ -50,10 +56,12 @@ export function useProjectLookups() {
   const allProjects = useProjects();
   const { activeScope } = useClientEnvironmentScope();
   const projects = filterProjectsByScope(allProjects, activeScope);
+  const groupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const projectIconFallbacksByKey = useAtomValue(projectIconFallbacksByKeyAtom(groupingSettings));
   const projectByKey = new Map(
     projects.map((project) => [`${project.environmentId}:${project.id}`, project]),
   );
-  return { projectByKey };
+  return { projectByKey, projectIconFallbacksByKey };
 }
 
 export const selectCommandPaletteClientSettings = (settings: ClientSettings) => ({
@@ -66,13 +74,12 @@ export const selectCommandPaletteClientSettings = (settings: ClientSettings) => 
 export function useSortedProjectGroups(environmentLabelById: ReadonlyMap<EnvironmentId, string>) {
   const resolve = useMessages();
   const allProjects = useProjects();
-  const allThreads = useVisibleThreadShells();
   const projectOrder = useUiStateStore((store) => store.projectOrder);
   const clientSettings = useClientSettings(selectCommandPaletteClientSettings);
+  const ranks = useProjectSortRanks(clientSettings.sidebarProjectSortOrder, "all");
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const { activeScope } = useClientEnvironmentScope();
   const projects = filterProjectsByScope(allProjects, activeScope);
-  const threads = filterByProjectScope(allThreads, activeScope, allProjects);
   const projectGroupingSettings = {
     sidebarProjectGroupingMode: clientSettings.sidebarProjectGroupingMode,
     sidebarProjectGroupingOverrides: clientSettings.sidebarProjectGroupingOverrides,
@@ -95,9 +102,5 @@ export function useSortedProjectGroups(environmentLabelById: ReadonlyMap<Environ
     },
     resolve,
   );
-  return sortLogicalProjectsForSidebar(
-    unsortedProjectGroups,
-    threads,
-    clientSettings.sidebarProjectSortOrder,
-  );
+  return sortLogicalProjectsByRanks(unsortedProjectGroups, ranks);
 }

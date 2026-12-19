@@ -37,6 +37,9 @@ jobs:
       - name: Setup Vite+ and dependencies
         uses: ./.github/actions/setup-ci-deps
 
+      - name: Check generated HTML preview assets
+        run: vp run html-render:generate --check
+
       - name: Check i18n catalogs
         run: vp run i18n:check
 
@@ -180,6 +183,9 @@ jobs:
 
       - name: Verify preload bundle
         run: node apps/desktop/scripts/verify-preload-bundle.mjs
+
+      - name: Check the web app's startup chunk budget
+        run: node apps/web/scripts/verify-eager-chunks.ts
 
   fork_mobile:
     name: Fork Mobile Type and Unit

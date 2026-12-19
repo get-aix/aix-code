@@ -960,9 +960,9 @@ export function queueForkRelease({
 const FORK_HOT_FILES = [
   "apps/server/src/orchestration-v2/Orchestrator.ts",
   "apps/server/src/orchestration-v2/ProjectionStore.ts",
-  "apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts",
-  "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
-  "apps/server/src/orchestration-v2/OrchestratorMcpService.ts",
+  "apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts",
+  "apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts",
+  "apps/server/src/mcp/OrchestratorMcpService.ts",
 ];
 
 /**

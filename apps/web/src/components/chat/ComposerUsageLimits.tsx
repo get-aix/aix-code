@@ -9,11 +9,11 @@ import { paceRemainingPercent, resolveUsageLimitAccountsScope } from "@t3tools/s
 import { formatUsd } from "@t3tools/shared/usageFormat";
 import { composerWorkUsage } from "@t3tools/client-runtime/state/usage-grouping";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
-import { msg, T, useGT, useMessages, plural, part } from "gt-react";
+import { mSource, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { GaugeIcon } from "lucide-react";
 import { useState } from "react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { ensureLocalApi } from "../../localApi";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
@@ -67,7 +67,7 @@ export function usageLimitsBannerItem(
   providerInstanceId: ProviderInstanceId | null,
   selectedScope: UsageScope,
   onDismiss: () => void,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
   // The body owns the scope toggle, so a split report gets a summary that holds for both scopes.
   const { accounts, groups } = resolveUsageLimitAccountsScope(report.accounts, null, selectedScope);
@@ -140,7 +140,7 @@ export function modelFallbackBannerItem(
     readonly onUseDefault: () => void;
     readonly onDismiss: () => void;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
   return {
     id: "fallback-model",

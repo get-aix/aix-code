@@ -13,7 +13,7 @@ making a change that matches one of the triggers in the description.
 ## Before editing
 
 - Find the owner of the code you are about to change. If it is an upstream hot file (`Orchestrator.ts`,
-  `CodexAdapterV2.ts`, `ClaudeAdapterV2.ts`, `OrchestratorMcpService.ts`, `ProjectionStore.ts`),
+  `CodexAdapter.ts`, `ClaudeAdapter.ts`, `OrchestratorMcpService.ts`, `ProjectionStore.ts`),
   plan a fork-owned module and keep the inline change to a call site.
 - Check whether the file is upstream-owned: `agentContextBudget.json`, upstream migrations under
   `apps/server/src/persistence/Migrations/`, upstream `.github/workflows/*.yml`, and

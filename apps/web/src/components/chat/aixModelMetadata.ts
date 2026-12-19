@@ -3,9 +3,9 @@ import {
   isAtomCommandInterrupted,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
 
 /** Refreshes run one at a time, and only against an environment that can answer. */
@@ -24,7 +24,7 @@ export function aixCatalogRefreshFailed(result: AtomCommandResult<unknown, unkno
 export function aixCatalogStatus(
   provider: ServerProvider,
   aixProfile = provider.aixProfile,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ):
   | { readonly kind: "current" }
   | { readonly kind: "warning" | "stale" | "unavailable"; readonly message: string }
@@ -61,7 +61,7 @@ const usdPerMillion = new Intl.NumberFormat("en-US", {
 
 export function catalogMetadataRows(
   metadata: ServerProvider["models"][number]["catalogMetadata"],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
   locale?: string,
 ): ReadonlyArray<{ readonly label: string; readonly value: string }> {
   const unknown = resolve(msg("Unknown"));
