@@ -1,6 +1,6 @@
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import {
   isLaneAllowed,
   laneOfInstanceId,
@@ -44,7 +44,7 @@ export function aixProfileLabels(
 export function laneLabel(
   lane: string,
   profileLabels?: ReadonlyMap<string, string>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (lane === "personal") return resolve(msg("Personal"));
   const profile = lane.slice("aix:".length);

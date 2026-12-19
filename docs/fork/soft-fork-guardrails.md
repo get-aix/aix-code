@@ -45,8 +45,8 @@ Each rule names the reason it exists; if a reason stops holding, change the rule
 
 ## 3. Hot-file isolation and concurrency
 
-- Keep inline diffs small in high-churn upstream files: `Orchestrator.ts`, `CodexAdapterV2.ts`,
-  `ClaudeAdapterV2.ts`, `OrchestratorMcpService.ts`, and `ProjectionStore.ts`. Put fork logic in
+- Keep inline diffs small in high-churn upstream files: `Orchestrator.ts`, `CodexAdapter.ts`,
+  `ClaudeAdapter.ts`, `OrchestratorMcpService.ts`, and `ProjectionStore.ts`. Put fork logic in
   fork-owned modules and call them from the hot file. Existing examples:
   [`ModelLanePolicy.ts`](../../apps/server/src/orchestration-v2/ModelLanePolicy.ts),
   [`CodexAixClientProxy.ts`](../../apps/server/src/orchestration-v2/Adapters/CodexAixClientProxy.ts),

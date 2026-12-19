@@ -1,7 +1,7 @@
 import type { ModelLane } from "@t3tools/contracts";
-import { msg } from "gt-react-native";
+import { mSource, msg } from "gt-react-native";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 
 type LaneProvider = {
   readonly aixProfile?: string | undefined;
@@ -12,7 +12,7 @@ type LaneProvider = {
 export function laneKeyName(
   lane: ModelLane,
   providers: ReadonlyArray<LaneProvider>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (lane === "personal") return resolve(msg`Personal`);
   const profileId = lane.slice("aix:".length);
@@ -25,7 +25,7 @@ export function laneKeyName(
 export function laneTitle(
   lane: ModelLane,
   providers: ReadonlyArray<LaneProvider>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const name = laneKeyName(lane, providers, resolve);
   return lane === "personal" ? name : resolve(msg`Work · ${{ name }}`);
@@ -39,7 +39,7 @@ export function sendLaneConfirmCopy(
     readonly lane: ModelLane;
     readonly keyName: string;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const { projectTitle, homeName, lane, keyName } = input;
   return {

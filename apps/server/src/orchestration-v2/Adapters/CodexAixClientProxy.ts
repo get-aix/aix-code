@@ -27,10 +27,15 @@ export class CodexAixRotationError extends Schema.TaggedError<CodexAixRotationEr
 
 type Client = CodexClient.CodexAppServerClient["Service"];
 
+/** The factory's open result: the process client plus its Windows job-tree probe, when the platform has one. */
+export type OpenedCodexClient = Client & {
+  readonly windowsShellThreads?: Effect.Effect<ReadonlyArray<string>>;
+};
+
 /** A stable client facade lets a Codex session replace its process after AIX credentials rotate. */
 export const makeReplaceableCodexClient = Effect.fn(
   "CodexAixClientProxy.makeReplaceableCodexClient",
-)(function* (initial: Client) {
+)(function* (initial: OpenedCodexClient) {
   const current = yield* Ref.make(initial);
   const termination = yield* Deferred.make<never, CodexErrors.CodexAppServerError>();
   const notificationRegistrations: Array<(client: Client) => Effect.Effect<void>> = [];
@@ -81,9 +86,13 @@ export const makeReplaceableCodexClient = Effect.fn(
         Ref.get(current).pipe(Effect.flatMap((active) => active.raw.request(method, payload))),
       ),
   };
-  const client: Client = {
+  const client: OpenedCodexClient = {
     raw,
     awaitTermination: Deferred.await(termination),
+    // Follows the active process: a rotated process runs in its own Windows job.
+    windowsShellThreads: Ref.get(current).pipe(
+      Effect.flatMap((active) => active.windowsShellThreads ?? Effect.succeed([])),
+    ),
     request: (method, payload) =>
       useClient(() =>
         Ref.get(current).pipe(Effect.flatMap((active) => active.request(method, payload))),
@@ -150,7 +159,7 @@ export const makeReplaceableCodexClient = Effect.fn(
             : Effect.fail(new CodexAixRotationError({ reason: "active-work" })),
         ),
       ),
-    prepare: Effect.fn("CodexAixClientProxy.prepare")(function* (next: Client) {
+    prepare: Effect.fn("CodexAixClientProxy.prepare")(function* (next: OpenedCodexClient) {
       for (const registrations of [
         notificationRegistrations,
         requestRegistrations,
@@ -160,7 +169,7 @@ export const makeReplaceableCodexClient = Effect.fn(
         for (const register of registrations) yield* register(next);
       }
     }),
-    activate: Effect.fn("CodexAixClientProxy.activate")(function* (next: Client) {
+    activate: Effect.fn("CodexAixClientProxy.activate")(function* (next: OpenedCodexClient) {
       yield* Ref.set(current, next);
       yield* watch(next);
     }),
@@ -170,12 +179,12 @@ export const makeReplaceableCodexClient = Effect.fn(
 });
 
 interface ReplaceableClient {
-  readonly current: Effect.Effect<Client>;
+  readonly current: Effect.Effect<OpenedCodexClient>;
   readonly withIdle: <A, E, R>(
     effect: Effect.Effect<A, E, R>,
   ) => Effect.Effect<A, E | CodexAixRotationError, R>;
-  readonly prepare: (client: Client) => Effect.Effect<void>;
-  readonly activate: (client: Client) => Effect.Effect<void, never, Scope.Scope>;
+  readonly prepare: (client: OpenedCodexClient) => Effect.Effect<void>;
+  readonly activate: (client: OpenedCodexClient) => Effect.Effect<void, never, Scope.Scope>;
   readonly markRetiring: (client: Client) => Effect.Effect<unknown>;
 }
 
@@ -190,15 +199,17 @@ export const makeCodexAixClientRotation = (input: {
   readonly setLaunch: (launch: CodexAixLaunch) => void;
   readonly resolveLaunch: () => Effect.Effect<CodexAixLaunch, Error>;
   readonly hasUnsafeWork: Effect.Effect<boolean>;
-  readonly openClient: (launch: CodexAixLaunch) => Effect.Effect<Client, Error, Scope.Scope>;
+  readonly openClient: (
+    launch: CodexAixLaunch,
+  ) => Effect.Effect<OpenedCodexClient, Error, Scope.Scope>;
   readonly initialize: (client: Client) => Effect.Effect<void, CodexAixRotationError>;
   readonly onActivate: () => void;
   readonly resume: (
-    turn: ProviderAdapter.ProviderAdapterV2TurnInput,
+    turn: ProviderAdapter.ProviderAdapterTurnInput,
   ) => Effect.Effect<void, CodexAixRotationError>;
 }) =>
   Effect.fn("CodexAixClientProxy.rotateForTurn")(function* (
-    turn: ProviderAdapter.ProviderAdapterV2TurnInput,
+    turn: ProviderAdapter.ProviderAdapterTurnInput,
   ): Effect.fn.Return<void, CodexAixRotationError, never> {
     const activeLaunch = input.getLaunch();
     if (activeLaunch === undefined) return;

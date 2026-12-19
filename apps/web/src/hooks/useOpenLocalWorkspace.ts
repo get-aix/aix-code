@@ -6,10 +6,9 @@ import {
 } from "@t3tools/client-runtime/state/projects";
 import { useAtomValue } from "@effect/atom-react";
 import type { DesktopAppActivationRequest } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { useMessages, msg } from "gt-react";
 
 import { handleDesktopAppActivationRequest } from "../desktopAppActivation";
-import { m } from "../i18n/messages";
 import { newProjectId } from "../lib/utils";
 import { useClientEnvironmentScope } from "../environmentScope";
 import { readProjects, useServerConfigs, waitForProject } from "../state/entities";
@@ -29,6 +28,7 @@ import { useNewThreadHandler } from "./useHandleNewThread";
  * environment's projects have loaded, so a known folder is not added twice.
  */
 export function useOpenLocalWorkspace() {
+  const m = useMessages();
   const { activeScope } = useClientEnvironmentScope();
   const localEnvironment = useEnvironment(useAtomValue(localEnvironmentIdAtom));
   const serverConfigs = useServerConfigs();
@@ -100,7 +100,9 @@ export function useOpenLocalWorkspace() {
           void updateProject({
             environmentId: projectRef.environmentId,
             input: { projectId: projectRef.projectId, archived: false },
-          }).then((result) => reportProjectFailure(m(msg("Failed to unarchive project")), result));
+          }).then((result) =>
+            reportProjectFailure(m(msg("Failed to unarchive project")), result, m),
+          );
         }
         return openThread(projectRef);
       },

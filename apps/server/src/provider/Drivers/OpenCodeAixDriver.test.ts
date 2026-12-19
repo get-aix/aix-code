@@ -19,6 +19,7 @@ import * as Stream from "effect/Stream";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import { OpenCodeAixUsageLimits, OpenCodeDriver } from "@t3tools/provider-opencode/server";
 import * as OpenCodeRuntime from "@t3tools/provider-opencode/server/OpenCodeRuntime";
+import * as OpenCodeServerLedger from "@t3tools/provider-opencode/server/OpenCodeServerLedger";
 import type { OpenCodeSettings } from "@t3tools/provider-opencode/settings";
 
 import * as ServerConfig from "../../config.ts";
@@ -68,36 +69,46 @@ const aixSpawner = ChildProcessSpawner.make(() =>
   ),
 );
 
-const makeRuntime = (
-  starts: Array<NodeJS.ProcessEnv | undefined>,
-): OpenCodeRuntime.OpenCodeRuntime["Service"] =>
-  OpenCodeRuntime.OpenCodeRuntime.of({
-    startOpenCodeServerProcess: (startInput) =>
-      Effect.sync(() => {
-        starts.push(startInput.environment);
-        return {
-          url: "http://127.0.0.1:4096",
-          version: "2.2.5",
-          isRunning: Effect.succeed(true),
-          exitCode: Effect.succeed(0),
-        };
+// The real runtime, with only the server start replaced: this test never reaches the other methods.
+const makeRuntime = (starts: Array<NodeJS.ProcessEnv | undefined>) =>
+  Layer.effect(
+    OpenCodeRuntime.OpenCodeRuntime,
+    Effect.map(OpenCodeRuntime.OpenCodeRuntime, (base) =>
+      OpenCodeRuntime.OpenCodeRuntime.of({
+        ...base,
+        startOpenCodeServerProcess: (startInput) =>
+          Effect.sync(() => {
+            starts.push(startInput.environment);
+            return {
+              url: "http://127.0.0.1:4096",
+              version: "2.2.5",
+              isRunning: Effect.succeed(true),
+              exitCode: Effect.succeed(0),
+            };
+          }),
       }),
-    connectToOpenCodeServer: () => Effect.die("unused"),
-    runOpenCodeCommand: () => Effect.die("unused"),
-    createOpenCodeSdkClient: () =>
-      ({}) as unknown as ReturnType<
-        OpenCodeRuntime.OpenCodeRuntime["Service"]["createOpenCodeSdkClient"]
-      >,
-    loadOpenCodeInventory: () => Effect.die("unused"),
-    loadOpenCodeSkills: () => Effect.die("unused"),
-  });
+    ),
+  ).pipe(
+    Layer.provide(
+      OpenCodeRuntime.layer.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            OpenCodeServerLedger.layerTest,
+            Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, aixSpawner),
+            NodeServices.layer,
+            SecureRandom.layerWebCrypto,
+          ),
+        ),
+      ),
+    ),
+  );
 
-const testServices = (runtime: OpenCodeRuntime.OpenCodeRuntime["Service"]) =>
+const testServices = (runtime: ReturnType<typeof makeRuntime>) =>
   Layer.mergeAll(
     ServerConfig.layerTest(process.cwd(), { prefix: "t08-opencode-driver-" }).pipe(
       Layer.provideMerge(Layer.mergeAll(NodeServices.layer, SecureRandom.layerWebCrypto)),
     ),
-    Layer.succeed(OpenCodeRuntime.OpenCodeRuntime, runtime),
+    runtime,
     Layer.succeed(OpenCodeAixUsageLimits, {
       read: Effect.succeed({ checkedAt: "2026-11-15T12:00:00.000Z", windows: [] }),
     }),
@@ -123,7 +134,7 @@ type TestEnv =
 
 const run = <A, E>(
   effect: Effect.Effect<A, E, TestEnv | Scope.Scope>,
-  runtime: OpenCodeRuntime.OpenCodeRuntime["Service"],
+  runtime: ReturnType<typeof makeRuntime>,
 ) => Effect.scoped(effect.pipe(Effect.provide(testServices(runtime))));
 
 const unusedRuntime = makeRuntime([]);
