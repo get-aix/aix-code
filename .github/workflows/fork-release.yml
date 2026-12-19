@@ -550,6 +550,17 @@ jobs:
         uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
         with:
           github_access_token: ${{ github.token }}
+          # Provider CLIs from llm-agents.nix are prebuilt here; without it Codex compiles for an hour.
+          extra_nix_config: |
+            extra-substituters = https://cache.numtide.com
+            extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
+
+      # Keeps fork-only builds (pinned pnpm, Rust sidecars) across release runs.
+      - name: Cache Nix builds in the GitHub Actions cache
+        uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
+        with:
+          use-flakehub: false
+          diagnostic-endpoint: ""
 
       - name: Build and verify the matching Nix package
         id: build
