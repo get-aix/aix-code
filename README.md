@@ -125,7 +125,8 @@ your platform:
   `aix-Code-<version>-x64.exe` directly; SmartScreen will ask you to choose **More info → Run anyway**
   because it is unsigned.
 - **Nix / NixOS:** builds from source for Linux and macOS (`x86_64` and `aarch64`). The flake also
-  has `t3code-browser`, `t3code-android`, and `t3code-full` outputs and `.override` toggles.
+  has `t3code-browser`, `t3code-android`, and `t3code-full` outputs and `.override` toggles. To skip
+  compiling on `x86_64-linux`, add the [binary cache](./docs/user/install.md#aix-code-nix).
 - **Android:** see [Android](#android).
 
 ### Switch from upstream T3 Code

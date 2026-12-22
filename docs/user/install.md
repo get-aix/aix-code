@@ -137,6 +137,25 @@ run `nix flake update llm-agents`. To download the CLIs prebuilt instead of buil
 `https://cache.numtide.com` substituter with the key
 `niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=`.
 
+To download the fork's own build on `x86_64-linux` instead of compiling it, add both caches on NixOS
+and rebuild once before you update `t3code`:
+
+```nix
+nix.settings = {
+  extra-substituters = [
+    "https://aix.cachix.org"
+    "https://cache.numtide.com"
+  ];
+  extra-trusted-public-keys = [
+    "aix.cachix.org-1:c0IW+eWOy52koB+dxrz2g7hGHOqwgjZya9G5kXql7uc="
+    "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
+  ];
+};
+```
+
+The cache only matches released commits built with the flake's own `nixpkgs`, so don't set
+`inputs.t3code.inputs.nixpkgs.follows`. Other platforms still build from source.
+
 For the moving input, `nix flake update t3code` records the latest release branch commit in the lock
 file. For a pinned input, change the tag and update the lock file deliberately.
 

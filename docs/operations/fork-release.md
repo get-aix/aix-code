@@ -103,6 +103,13 @@ ref uses the fork tag. Android version codes are `(major*1e6 + minor*1e3 + patch
 for a fork fix or 99 for a plain release, as `fork-release.cjs` and `apps/mobile/app.config.ts`
 compute.
 
+## Nix binary cache
+
+The Nix release job pushes the slow `x86_64-linux` builds to the public `aix` Cachix cache. It
+needs that cache to exist and a write token in the `CACHIX_AUTH_TOKEN` repository secret; without
+the secret the steps are skipped, and a failed push does not fail the release. Never push the final
+`t3code` package: its closure includes unfree provider CLIs that the fork may not redistribute.
+
 ## Stable upstream sync
 
 `Upstream Stable Sync` (`.github/workflows/upstream-stable-sync.yml`) scans published releases

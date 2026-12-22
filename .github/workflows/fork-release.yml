@@ -592,6 +592,32 @@ jobs:
           }));
           NODE
 
+      # Skipped until the CACHIX_AUTH_TOKEN secret exists. A cache outage must not block a release.
+      - name: Install Cachix
+        if: env.CACHIX_AUTH_TOKEN != ''
+        continue-on-error: true
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        with:
+          name: aix
+          authToken: ${{ env.CACHIX_AUTH_TOKEN }}
+          skipPush: true
+
+      # Only the slow builds. The wrapper's closure has unfree CLIs that must not be republished.
+      - name: Push the fork builds to Cachix
+        if: env.CACHIX_AUTH_TOKEN != ''
+        continue-on-error: true
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          STORE_PATH: ${{ steps.build.outputs.store_path }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          nix path-info -r "$STORE_PATH" \
+            | grep -E -- '-t3code-(unwrapped|resource-monitor)-[0-9]' \
+            | cachix push aix
+
   fork_build_artifacts:
     name: Verify and package fork installers
     needs:
