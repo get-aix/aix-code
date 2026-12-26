@@ -98,7 +98,7 @@ vi.mock("../../state/use-composer-drafts", () => ({
   newWorktreeBase: () => null,
   updateComposerDraftSettings: mocks.writeSettings,
   setComposerDraftText: mocks.writeText,
-  useStickyComposerModelSelection: () => null,
+  useStickyComposerModelSelections: () => ({ personal: null, work: null }),
   isNewTaskDraftKey: (key: string) => key.startsWith("new-task:"),
   clearComposerDraft: vi.fn(),
   appendComposerDraftAttachments: vi.fn(),
@@ -376,7 +376,7 @@ function setup() {
         ),
       );
       // The draft screen applies a project whenever it shows without a draft.
-      if (active && current.draftKey === null) {
+      if (active && current.draftKey === null && routeDraftId === undefined) {
         await act(async () => current.setProject(projects[0]!));
       }
     },

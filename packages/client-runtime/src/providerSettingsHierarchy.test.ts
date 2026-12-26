@@ -1,6 +1,7 @@
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  aixModelLists,
   resolveProviderSettingsHierarchy,
   type ProviderSettingsEntry,
 } from "./providerSettingsHierarchy.ts";
@@ -67,5 +68,13 @@ describe("provider settings hierarchy", () => {
     const hierarchy = resolveProviderSettingsHierarchy({ entries: [entries[0]!], scope: "work" });
     expect(hierarchy.hasAixProfiles).toBe(false);
     expect(hierarchy.visibleEntries.map((item) => item.instanceId)).toEqual(["codex"]);
+  });
+
+  it("lists aix models as hideable, not as custom models the user can edit", () => {
+    const model = { slug: "gpt-6", name: "GPT-6", isCustom: true, capabilities: null };
+    expect(aixModelLists({ models: [model], customModels: [model] })).toEqual({
+      models: [{ ...model, isCustom: false }],
+      customModels: [],
+    });
   });
 });

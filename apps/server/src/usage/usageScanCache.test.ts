@@ -487,7 +487,7 @@ describe("scan cache round trip", () => {
     ]);
     const document = parse(makeScanCacheWriter()(cache, {}));
 
-    expect(document).toMatchObject({ version: 21, forkVersion: 1 });
+    expect(document).toMatchObject({ version: 23, forkVersion: 1 });
     expect(document.files["/mixed.jsonl"]).toMatchObject({ ws: [1], tws: [] });
     expect(decodeScanCache(document, TEST_FORMAT_MAP)).toEqual(cache);
   });

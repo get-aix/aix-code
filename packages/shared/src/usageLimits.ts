@@ -364,7 +364,7 @@ export function budgetLeftUsd(window: ServerProviderUsageWindow): number | undef
   return window.amounts ? Math.max(0, window.amounts.total - window.amounts.spent) : undefined;
 }
 
-export function aixProfileName(limits: ServerProviderUsageLimits | undefined): string | undefined {
+function aixProfileName(limits: ServerProviderUsageLimits | undefined): string | undefined {
   if (limits?.profileName) return limits.profileName;
   const windows = limits?.windows ?? [];
   if (windows.length !== 1) return undefined;
@@ -407,7 +407,7 @@ function latestAixProfileReports(presentations: LimitPresentations) {
   return latest;
 }
 
-export function isLatestAixProfileUsageReport(
+function isLatestAixProfileUsageReport(
   presentations: LimitPresentations,
   environmentId: EnvironmentId,
   provider: ServerProvider,
