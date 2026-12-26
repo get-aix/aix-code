@@ -1,5 +1,4 @@
-import { AIX_CODEX_START_FAILURE } from "@t3tools/shared/orchestrationV2ThreadError";
-import type { OrchestrationV2ProviderFailureClass } from "@t3tools/contracts";
+import type { OrchestrationV2ProviderFailureClass } from "@t3tools/contracts/orchestrationV2";
 import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_WORKSPACE_ADMIN_REQUEST,
@@ -15,6 +14,7 @@ import { CircleAlertIcon, XIcon } from "lucide-react";
 import { OpenAI } from "../Icons";
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { ExpandableText } from "../settings/ExpandableText";
+import { AIX_CODEX_START_FAILURE } from "@t3tools/shared/orchestrationV2ThreadError";
 
 export function copyAdminRequest() {
   void writeTextToClipboard(CHATGPT_WORKSPACE_ADMIN_REQUEST, {

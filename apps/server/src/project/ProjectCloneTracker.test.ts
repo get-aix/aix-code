@@ -1,12 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectCloneSnapshot } from "@t3tools/contracts/projectClone";
 import {
-  type ProjectCloneSnapshot,
-  ProjectId,
-  type ProjectScope,
   type SourceControlCloneProtocol,
   SourceControlProviderKind,
   SourceControlRepositoryError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/sourceControl";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -18,6 +17,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as SourceControlRepositoryService from "../sourceControl/SourceControlRepositoryService.ts";
 import * as ProjectCloneTracker from "./ProjectCloneTracker.ts";
 import { ProjectConflictError } from "./ProjectService.ts";
+import type { ProjectScope } from "@t3tools/contracts/project";
 
 const projectId = ProjectId.make("project-1");
 const startInput = {

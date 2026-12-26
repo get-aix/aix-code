@@ -7,28 +7,21 @@ import { T, useGT, useLocale, useMessages, plural, part } from "gt-react-native"
 import * as Dialog from "../../components/ui/Dialog";
 import { createV5StackNavigator as createNativeStackNavigator } from "../../native/createV5StackNavigator";
 import { useSheetStackOptions } from "../layout/nested-stacks";
-import { DEFAULT_SERVER_SETTINGS, ProviderInstanceId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
 import {
   modelFavoriteChanges,
   modelPreferencesMigrationPatch,
   resolveModelFavoriteSlug,
   resolveModelPreferences,
 } from "@t3tools/shared/serverSettings";
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-  ProjectScope,
-  ProviderOptionDescriptor,
-  ProviderOptionSelection,
-  RuntimeMode,
-  ServerSettings,
-  ThreadId,
-} from "@t3tools/contracts";
 import type { LegendListRenderItemProps } from "@legendapp/list/react-native";
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
-import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
 import {
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
@@ -36,7 +29,7 @@ import {
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { type NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   createContext,
   use,
@@ -58,9 +51,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
-import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { AppBar } from "../../components/ui/AppBar";
 import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
@@ -87,7 +78,7 @@ import { ChatGptSharingStatus } from "./ChatGptSharingStatus";
 import { environmentCatalog } from "../../connection/catalog";
 import { useEnvironmentQuery } from "../../state/query";
 import { scopedThreadKey } from "../../lib/scopedEntities";
-import { useProject, useThreadReportedModelSelection } from "../../state/entities";
+import { useThreadReportedModelSelection, useProject } from "../../state/entities";
 import {
   setComposerDraftText,
   updateComposerDraftSettings,
@@ -122,7 +113,6 @@ import {
   selectableChoices,
 } from "./thread-settings-options";
 import {
-  aixCatalogRefreshInstanceId,
   canCommitPendingModel,
   favoriteCatalogModels,
   isCatalogModelVisible,
@@ -130,8 +120,14 @@ import {
   pendingModelAfterPress,
   searchCatalogModels,
   providerSectionIsCollapsed,
+  aixCatalogRefreshInstanceId,
 } from "./thread-settings-sheet-state";
 import { formatProviderUpdateRequiredNotice } from "@t3tools/client-runtime/providerUpdateRequiredModels";
+import type { MessageResolver } from "../../i18n/messages";
+import type { ProjectScope } from "@t3tools/contracts/project";
+import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
+import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import {
   isPickerModelVisibleForProjectScope,
   pickerInstancesFromModelGroups,
@@ -139,7 +135,6 @@ import {
 } from "@t3tools/client-runtime/provider-picker-hierarchy";
 import { resolveProjectScope, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { useMobileEnvironmentScope } from "../environment-scope/useMobileEnvironmentScope";
-import type { MessageResolver } from "../../i18n/messages";
 
 /** Keep measured size changes stable; let catalog mutations return underflowing filtered lists to the top. */
 const THREAD_SETTINGS_MAINTAIN_VISIBLE_CONTENT_POSITION = {
@@ -1412,7 +1407,7 @@ function ThreadSettingsModelsScreen() {
         hideBarWithBottomSearch
         hideBottomBorder
       />
-      <ScreenContent surface="screen">
+      <ScreenContent surface="screen" avoidsKeyboard>
         {session.aixProfiles.length > 0 ? (
           <View className="px-4 pb-2" style={{ paddingTop: topInset }}>
             <SegmentedControl
@@ -1516,13 +1511,14 @@ export function ExistingThreadSettingsRouteScreen({
       reportedModelSelection={reportedModelSelection}
       onSelectModel={(option) => {
         const selection = withStoredThreadModelOptions(option, selectedThread.modelSelection);
-        rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
+        rememberModelOptions(selection);
         updateModelSelection(selection);
       }}
       restoreSelection={withRememberedModelOptions}
       onUpdateOptionSelections={(options) => {
-        rememberModelOptions(modelSelection.instanceId, modelSelection.model, options ?? []);
-        updateModelSelection({ ...modelSelection, options });
+        const selection = { ...modelSelection, options };
+        rememberModelOptions(selection);
+        updateModelSelection(selection);
       }}
       runtimeMode={threadDraftSettings.runtimeMode ?? selectedThread.runtimeMode}
       onUpdateRuntimeMode={(runtimeMode) => updateComposerDraftSettings(threadKey, { runtimeMode })}

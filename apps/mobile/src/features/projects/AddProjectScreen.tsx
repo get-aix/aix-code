@@ -1,14 +1,12 @@
 import { errorDisplayMessage, type MarkedText } from "@t3tools/client-runtime/errors";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
-import { useMobileEnvironmentScope } from "../environment-scope/useMobileEnvironmentScope";
 import * as Dialog from "../../components/ui/Dialog";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { NavigationRow } from "../../components/ui/NavigationRow";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { Button } from "../../components/ui/Button";
-import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import {
   addProjectRemoteSourceLabel,
   addProjectRemoteSourcePathHint,
@@ -42,7 +40,6 @@ import {
   connectionStatusText,
   type EnvironmentConnectionPhase,
 } from "@t3tools/client-runtime/connection";
-import { projectScopeInput } from "@t3tools/client-runtime/environment";
 import {
   canPreloadBrowsePath,
   createBrowseNavigationCoordinator,
@@ -61,16 +58,20 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   AuthFilesystemReadScope,
+} from "@t3tools/contracts/auth";
+import {
   CommandId,
-  type ExecutionEnvironmentCapabilities,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
   ProjectId,
-  type ScopedThreadRef,
+  type EnvironmentId,
   type TurnItemId,
-  resolveEnvironmentMachineKind,
-  SourceControlProviderKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  EnvironmentMachineKind,
+  ScopedThreadRef,
+  ExecutionEnvironmentCapabilities,
+} from "@t3tools/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import {
   StackActions,
   useNavigation,
@@ -79,14 +80,14 @@ import {
   type ParamListBase,
 } from "@react-navigation/native";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { type M, msg, T, useGT, useMessages } from "gt-react-native";
+import { type M, msg, useGT, useMessages, T } from "gt-react-native";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Order from "effect/Order";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { cn } from "../../lib/cn";
 import { useProjects, useServerConfigs, waitForProject } from "../../state/entities";
 import { filesystemEnvironment } from "../../state/filesystem";
@@ -122,6 +123,9 @@ import {
   setComposerDraftText,
   waitForComposerDraftsLoaded,
 } from "../../state/use-composer-drafts";
+import { useMobileEnvironmentScope } from "../environment-scope/useMobileEnvironmentScope";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
+import { projectScopeInput } from "@t3tools/client-runtime/environment";
 
 interface EnvironmentOption {
   readonly environmentId: EnvironmentId;
@@ -1007,6 +1011,16 @@ export function AddProjectRepositoryScreen(props: {
   const originRoute = useRoute();
   const environment = useEnvironmentFromParam(props.environmentId);
   const source = sourceFromParam(props.source);
+  const projects = useProjects();
+  const serverConfigs = useServerConfigs();
+  const discoveryState = useEnvironmentQuery(
+    environment === null || source !== "url"
+      ? null
+      : sourceControlEnvironment.discovery({
+          environmentId: environment.environmentId,
+          input: {},
+        }),
+  );
   const [repositoryInput, setRepositoryInput] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1042,7 +1056,11 @@ export function AddProjectRepositoryScreen(props: {
     setIsSubmitting(true);
     const provider = addProjectRemoteSourceProvider(source);
     if (!provider) {
-      const remoteUrl = normalizePastedCloneUrl(repositoryInput);
+      const remoteUrl = normalizePastedCloneUrl(repositoryInput, {
+        discovery: discoveryState.data,
+        settings: serverConfigs.get(environment.environmentId)?.settings,
+        projects,
+      });
       navigation.dispatch(
         StackActions.push("AddProjectDestination", {
           environmentId: environment.environmentId,

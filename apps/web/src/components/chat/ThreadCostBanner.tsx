@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { mSource, msg, useGT } from "gt-react";
 import { CoinsIcon } from "lucide-react";
 

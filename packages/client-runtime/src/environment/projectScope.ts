@@ -1,4 +1,5 @@
-import type { ExecutionEnvironmentCapabilities, ProjectScope } from "@t3tools/contracts";
+import type { ExecutionEnvironmentCapabilities } from "@t3tools/contracts/environment";
+import type { ProjectScope } from "@t3tools/contracts/project";
 
 export function supportsProjectScope(
   capabilities: Partial<ExecutionEnvironmentCapabilities> | null | undefined,

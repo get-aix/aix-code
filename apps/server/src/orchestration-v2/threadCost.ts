@@ -1,20 +1,22 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2ProviderSession,
   OrchestrationV2ProviderThread,
   OrchestrationV2ProviderTurn,
   OrchestrationV2Subagent,
   OrchestrationV2ThreadCostSummary,
+} from "@t3tools/contracts/orchestrationV2";
+import type {
   ProviderInstanceConfigMap,
   ProviderInstanceId,
-  ThreadId,
-  UsageModelPriceOverride,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import type { UsageModelPriceOverride } from "@t3tools/contracts/settings";
 
 import { aixGatewayModelPrices } from "../aix/ProviderInstanceSync.ts";
 import {
   createGatewayRateTable,
   createOverrideRateTable,
-  priceUsage,
+  priceUsageWithCacheSavings,
   type RateTable,
 } from "../usage/usagePricing.ts";
 
@@ -90,7 +92,7 @@ export function calculateThreadCostSummary(
         turn.model ?? (usage.models?.length === 1 ? usage.models[0] : undefined) ?? sessionModel;
       if (providerInstanceId === undefined || model === undefined || model === null) return null;
 
-      const priced = priceUsage(
+      const priced = priceUsageWithCacheSavings(
         rateTableFor(providerInstanceId),
         {
           model,

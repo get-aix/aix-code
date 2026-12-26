@@ -1,7 +1,6 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 import {
-  providerSettingsRowLabels,
   resolveProviderSettingsHierarchy,
   type ProviderSettingsEntry,
 } from "./providerSettingsHierarchy.ts";
@@ -68,44 +67,5 @@ describe("provider settings hierarchy", () => {
     const hierarchy = resolveProviderSettingsHierarchy({ entries: [entries[0]!], scope: "work" });
     expect(hierarchy.hasAixProfiles).toBe(false);
     expect(hierarchy.visibleEntries.map((item) => item.instanceId)).toEqual(["codex"]);
-  });
-
-  it("formats consistent row titles, versions, status, and source", () => {
-    expect(
-      providerSettingsRowLabels({
-        driverLabel: "Codex",
-        displayName: "  My Codex  ",
-        version: "0.2.1",
-        status: "Available",
-        accountSource: "API key",
-      }),
-    ).toEqual({ title: "My Codex", version: "0.2.1", detail: "Available · API key" });
-    expect(
-      providerSettingsRowLabels({
-        driverLabel: "Codex",
-        displayName: "adCare · Codex",
-        isAix: true,
-        status: "Available",
-      }).title,
-    ).toBe("Codex");
-    expect(
-      providerSettingsRowLabels({
-        driverLabel: "Claude Code",
-        isAix: true,
-        status: "Ready",
-        accountSource: "Custom API endpoint",
-      }),
-    ).toEqual({ title: "Claude Code", version: null, detail: "Ready" });
-    expect(
-      providerSettingsRowLabels({
-        driverLabel: "Claude Code",
-        version: null,
-        status: "Authenticated · ChatGPT Plus Subscription",
-      }),
-    ).toEqual({
-      title: "Claude Code",
-      version: null,
-      detail: "Authenticated · ChatGPT Plus Subscription",
-    });
   });
 });

@@ -1,4 +1,4 @@
-import type { UsageScope } from "@t3tools/contracts";
+import type { UsageScope } from "@t3tools/contracts/usage";
 import { T, useGT } from "gt-react";
 
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";

@@ -1,17 +1,17 @@
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import {
+  scopeProjectRef,
+  resolveProjectScope,
+  type EnvironmentScope,
+} from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-  ScopedProjectRef,
-} from "@t3tools/contracts";
-import { resolveProjectScope, type EnvironmentScope } from "@t3tools/client-runtime/environment";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ComposerThreadDraftState, DraftThreadEnvMode } from "../composerDraftStore";
 import {
   isModelSelectionInProjectScope,
   type DraftDefaultProvider,
 } from "@t3tools/client-runtime/provider-picker-hierarchy";
-import type { ComposerThreadDraftState, DraftThreadEnvMode } from "../composerDraftStore";
 
 type ComposerModelSelectionState = Pick<
   ComposerThreadDraftState,

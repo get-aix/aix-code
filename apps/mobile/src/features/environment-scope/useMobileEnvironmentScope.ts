@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import Constants from "expo-constants";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useCallback } from "react";
 import { Platform } from "react-native";
 
@@ -39,8 +39,8 @@ export function useMobileEnvironmentScope() {
     filter: useCallback(
       <
         T extends {
-          readonly environmentId: import("@t3tools/contracts").EnvironmentId;
-          readonly id: import("@t3tools/contracts").ProjectId;
+          readonly environmentId: import("@t3tools/contracts/baseSchemas").EnvironmentId;
+          readonly id: import("@t3tools/contracts/baseSchemas").ProjectId;
           readonly scope?: EnvironmentScope;
         },
       >(
@@ -51,14 +51,14 @@ export function useMobileEnvironmentScope() {
     filterThreads: useCallback(
       <
         T extends {
-          readonly environmentId: import("@t3tools/contracts").EnvironmentId;
-          readonly projectId: import("@t3tools/contracts").ProjectId;
+          readonly environmentId: import("@t3tools/contracts/baseSchemas").EnvironmentId;
+          readonly projectId: import("@t3tools/contracts/baseSchemas").ProjectId;
         },
       >(
         values: ReadonlyArray<T>,
         projects: ReadonlyArray<{
-          readonly environmentId: import("@t3tools/contracts").EnvironmentId;
-          readonly id: import("@t3tools/contracts").ProjectId;
+          readonly environmentId: import("@t3tools/contracts/baseSchemas").EnvironmentId;
+          readonly id: import("@t3tools/contracts/baseSchemas").ProjectId;
           readonly scope?: EnvironmentScope;
         }>,
       ) => filterMobileThreadScope(values, enabled, activeScope, projects),

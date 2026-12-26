@@ -27,9 +27,10 @@ export class CodexAixRotationError extends Schema.TaggedError<CodexAixRotationEr
 
 type Client = CodexClient.CodexAppServerClient["Service"];
 
-/** The factory's open result: the process client plus its Windows job-tree probe, when the platform has one. */
+/** The factory's open result: the process client plus its optional process probes. */
 export type OpenedCodexClient = Client & {
   readonly windowsShellThreads?: Effect.Effect<ReadonlyArray<string>>;
+  readonly watchProgram?: Effect.Effect<Effect.Effect<boolean>>;
 };
 
 /** A stable client facade lets a Codex session replace its process after AIX credentials rotate. */
@@ -92,6 +93,9 @@ export const makeReplaceableCodexClient = Effect.fn(
     // Follows the active process: a rotated process runs in its own Windows job.
     windowsShellThreads: Ref.get(current).pipe(
       Effect.flatMap((active) => active.windowsShellThreads ?? Effect.succeed([])),
+    ),
+    watchProgram: Ref.get(current).pipe(
+      Effect.flatMap((active) => active.watchProgram ?? Effect.succeed(Effect.succeed(false))),
     ),
     request: (method, payload) =>
       useClient(() =>
@@ -202,7 +206,7 @@ export const makeCodexAixClientRotation = (input: {
   readonly openClient: (
     launch: CodexAixLaunch,
   ) => Effect.Effect<OpenedCodexClient, Error, Scope.Scope>;
-  readonly initialize: (client: Client) => Effect.Effect<void, CodexAixRotationError>;
+  readonly initialize: (client: OpenedCodexClient) => Effect.Effect<void, CodexAixRotationError>;
   readonly onActivate: () => void;
   readonly resume: (
     turn: ProviderAdapter.ProviderAdapterTurnInput,

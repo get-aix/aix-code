@@ -1,7 +1,7 @@
 import { useGT, useMessages } from "gt-react";
 import { CheckIcon, CopyIcon, InfoIcon } from "lucide-react";
 import { useState, type RefObject } from "react";
-import type { ServerProvider } from "@t3tools/contracts";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { catalogMetadataRows } from "./aixModelMetadata";
