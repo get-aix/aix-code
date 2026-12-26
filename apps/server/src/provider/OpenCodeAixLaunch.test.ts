@@ -158,7 +158,11 @@ describe("resolveOpenCodeAixEnvironment", () => {
             home: resolveOpenCodeAixEnvironment({
               profileName: "home",
               models,
-              environment: { PATH: "/usr/bin" },
+              // T3 adds this for OpenCode 2 when background compaction is off.
+              environment: {
+                PATH: "/usr/bin",
+                OPENCODE_CONFIG_CONTENT: '{"compaction":{"background":false}}',
+              },
               stateDir,
             }),
           },
@@ -173,6 +177,9 @@ describe("resolveOpenCodeAixEnvironment", () => {
         expect(work.environment.XDG_DATA_HOME).not.toBe(home.environment.XDG_DATA_HOME);
         expect(work.environment.OPENCODE_CONFIG_CONTENT).toContain("http://127.0.0.1:4000/v1");
         expect(home.environment.OPENCODE_CONFIG_CONTENT).toContain("http://127.0.0.1:4001/v1");
+        expect(home.environment.OPENCODE_CONFIG_CONTENT).toContain(
+          '"compaction":{"background":false}',
+        );
         expect(work.environment.OPENCODE_CONFIG_CONTENT).not.toContain(sentinelB);
         expect(home.environment.OPENCODE_CONFIG_CONTENT).not.toContain(sentinelA);
         expect(work.environment.PATH).toBe("/usr/bin");
