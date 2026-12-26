@@ -1,11 +1,7 @@
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
-import {
-  ProviderDriverKind,
-  settingsSecretLiteral,
-  type ServerProviderModel,
-  type ServerProviderUsageLimits,
-} from "@t3tools/contracts";
-import * as Context from "effect/Context";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
+import { settingsSecretLiteral } from "@t3tools/contracts/settingsSecretValue";
 import { OpenCodeSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
 import * as Digest from "effect/crypto/Digest";
@@ -43,9 +39,12 @@ import { OpenCode2ProviderCapabilities, OpenCodeProviderCapabilities } from "./c
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
-import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageLimits";
 import { openCodeUsageReader, type OpenCodeUsageReaderEnv } from "./usage.ts";
-import { withUsageAccess, workspaceUsage } from "@t3tools/provider-core/server/usageLimits";
+import {
+  withUsageAccess,
+  workspaceUsage,
+  makeUnavailableUsageLimits,
+} from "@t3tools/provider-core/server/usageLimits";
 import { readOpenCodeGoUsageLimits } from "./usageLimits.ts";
 import { loadOpenCode2Catalog, loadOpenCode2DirectoryCatalog } from "./openCode2Catalog.ts";
 import {
@@ -97,6 +96,8 @@ import {
   makeProviderSnapshotSettingsSource,
   type ProviderSnapshotSettings,
 } from "@t3tools/provider-core/server/snapshotSettings";
+import type { ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
+import * as Context from "effect/Context";
 const decodeOpenCodeSettings = Schema.decodeSync(OpenCodeSettings);
 
 const DRIVER_KIND = ProviderDriverKind.make("opencode");
@@ -1026,6 +1027,7 @@ export const OpenCodeDriver: ProviderDriver<
                 }),
               ),
             ),
+      listsWorkspaceModels: true,
       workspaceRescans: Stream.merge(catalogWatch.rescans, Stream.fromQueue(skillRescans)),
       invalidateCaches: openCode2Server.forget,
       // On Windows a running server locks the executable the installer must replace.

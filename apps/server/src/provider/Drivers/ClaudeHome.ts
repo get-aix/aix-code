@@ -1,8 +1,8 @@
 import type {
-  ClaudeSettings,
   ProviderInstanceEnvironment,
   ResolvedProviderInstanceEnvironment,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import type { ClaudeSettings } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -15,9 +15,9 @@ import {
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
-import * as AixDiscovery from "../AixDiscovery.ts";
 import { parseGitfileTarget } from "../../project/worktreeContainer.ts";
 import { readClaudeSettingsEnv } from "./ClaudeSkills.ts";
+import * as AixDiscovery from "../AixDiscovery.ts";
 
 const quotePath = Schema.encodeSync(Schema.fromJsonString(Schema.String));
 const AIX_PROFILE_ENVIRONMENT_VARIABLE = "T3_AIX_PROFILE";
@@ -285,6 +285,9 @@ export const mergeClaudeProcessEnvironment = Effect.fn("mergeClaudeProcessEnviro
   const baseEnvironment: NodeJS.ProcessEnv = {
     ...hostEnvironment,
     CLAUDE_CODE_ENTRYPOINT: "t3-code",
+    // Undocumented. Without it Claude Code does not declare MCP Apps support to MCP servers, and
+    // servers that check for it leave out their app-only tools.
+    CLAUDE_CODE_MCP_APPS_HOST: "1",
   };
   for (const name of CLAUDE_HOST_SESSION_VARIABLES) delete baseEnvironment[name];
   // The desktop runs the server as Node through Electron. Commands Claude runs inherit its env, so

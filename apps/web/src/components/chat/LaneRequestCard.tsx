@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { threadAllowedLanes } from "@t3tools/shared/modelLanes";
-import type { EnvironmentId, OrchestrationV2TurnItem } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon, MinusIcon, XIcon } from "lucide-react";
 import { useState } from "react";

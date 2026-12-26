@@ -1,4 +1,8 @@
-import { ModelSelection as ModelSelectionSchema, type ModelSelection } from "@t3tools/contracts";
+import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import {
+  ModelSelection as ModelSelectionSchema,
+  type ModelSelection,
+} from "@t3tools/contracts/modelSelection";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -13,6 +17,8 @@ export type NewTaskDraftRouteParams = {
   readonly draftId?: string | string[];
   readonly incomingShareId?: string | string[];
   readonly carriedSelection?: ModelSelection;
+  /** The group the new thread joins, when the draft starts from a group heading. */
+  readonly group?: ThreadGroup;
 };
 
 const decodeCarriedModelSelection = Schema.decodeUnknownOption(ModelSelectionSchema);
@@ -50,5 +56,6 @@ export function draftRouteIdentity(draft: NewTaskDraftRouteParams): string {
     first(draft.incomingShareId),
     draft.carriedSelection?.instanceId ?? null,
     draft.carriedSelection?.model ?? null,
+    draft.group?.id ?? null,
   ]);
 }

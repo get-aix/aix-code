@@ -1,4 +1,4 @@
-import type { OrchestrationV2ThreadCostSummary } from "@t3tools/contracts";
+import type { OrchestrationV2ThreadCostSummary } from "@t3tools/contracts/orchestrationV2";
 import { formatUsd } from "@t3tools/shared/usageFormat";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon } from "lucide-react";

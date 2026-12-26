@@ -1,14 +1,14 @@
 import * as NodeOS from "node:os";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ProviderDriverKind, ProviderInstanceConfig } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
@@ -229,6 +229,18 @@ it.layer(NodeServices.layer)("ClaudeHome", (it) => {
     );
   });
 
+  // regression: #63619 Claude Code declares io.modelcontextprotocol/ui to MCP servers only with this set
+  it.effect("launches Claude Code as an MCP Apps host", () =>
+    Effect.gen(function* () {
+      const environment = yield* mergeClaudeProcessEnvironment(
+        { homePath: "", enabled: false },
+        undefined,
+        {},
+      );
+      expect(environment.CLAUDE_CODE_MCP_APPS_HOST).toBe("1");
+    }),
+  );
+
   it.effect(
     "drops the launching Claude session and Electron's run-as-Node flag, and labels processes t3-code unless overridden, without reading settings while turned off",
     () =>
@@ -254,12 +266,14 @@ it.layer(NodeServices.layer)("ClaudeHome", (it) => {
           yield* mergeClaudeProcessEnvironment({ homePath, enabled: true }, undefined, host),
         ).toEqual({
           CLAUDE_CODE_ENTRYPOINT: "t3-code",
+          CLAUDE_CODE_MCP_APPS_HOST: "1",
           KEEP: "1",
         });
         expect(
           yield* mergeClaudeProcessEnvironment({ homePath, enabled: true }, instance, host),
         ).toEqual({
           CLAUDE_CODE_ENTRYPOINT: "instance",
+          CLAUDE_CODE_MCP_APPS_HOST: "1",
           CLAUDE_EFFORT: "low",
           KEEP: "1",
         });

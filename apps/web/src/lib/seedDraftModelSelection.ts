@@ -1,20 +1,21 @@
-import type { ModelSelection, ScopedProjectRef } from "@t3tools/contracts";
-import {
-  resolveDraftModelSelectionAfterUsageLimitFallback,
-  resolveDraftModelSelectionForScope,
-  resolveModelPickerProjectScope,
-} from "@t3tools/client-runtime/provider-picker-hierarchy";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import {
-  draftDefaultProvidersFor,
   resolveProjectDefaultProviderModelSelection,
+  draftDefaultProvidersFor,
 } from "../providerInstances";
 import { readProject } from "../state/entities";
 import { readEnvironment, readEnvironmentProviders } from "../state/environments";
 import { hasExplicitComposerModelSelection } from "./chatThreadActions";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
+  resolveDraftModelSelectionAfterUsageLimitFallback,
+  resolveDraftModelSelectionForScope,
+  resolveModelPickerProjectScope,
+} from "@t3tools/client-runtime/provider-picker-hierarchy";
 
 /** Gives a draft that moved project or machine the model a new thread there would start with. */
 export function seedDraftModelSelection(draftId: DraftId, projectRef: ScopedProjectRef): void {

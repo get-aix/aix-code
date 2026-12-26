@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
-import type { AntigravitySettings } from "@t3tools/contracts";
+import type { AntigravitySettings } from "@t3tools/contracts/settings";
 import type { ProviderDriver } from "@t3tools/provider-core/server/driver";
 
 import {

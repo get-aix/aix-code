@@ -1,8 +1,9 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+
 import {
-  projectScopeInput,
   scopeProjectRef,
   scopeThreadRef,
+  projectScopeInput,
 } from "@t3tools/client-runtime/environment";
 import {
   canCreateProjectInEnvironment,
@@ -25,7 +26,7 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   type NewThreadLink,
   type PromptLinkRepository,
@@ -33,7 +34,7 @@ import {
 } from "@t3tools/shared/promptLinks";
 import { useAtomValue } from "@effect/atom-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useMessages, T, useGT } from "gt-react";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -41,7 +42,7 @@ import { useComposerDraftStore } from "~/composerDraftStore";
 import { isElectron } from "~/env";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useScratchProject } from "~/hooks/useScratchProject";
-import { useClientEnvironmentScope } from "~/environmentScope";
+import { readNewThreadProject } from "~/lib/newThreadProject";
 import { newProjectId } from "~/lib/utils";
 import { readThreadShells, useProjects, waitForProject } from "~/state/entities";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -61,6 +62,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { suggestAppAccessForRemote } from "../sourceControlAppAccessToast";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { placeLinkedPrompt, warnAboutHiddenCharacters } from "./linkedPrompt";
+import { useClientEnvironmentScope } from "~/environmentScope";
 
 type LinkState =
   | { readonly status: "opening" }
@@ -319,10 +321,11 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     setStarted(true);
     const pullRequestThread = localPullRequestThread ?? serverPullRequestThread ?? undefined;
     const repository = link.kind === "new" ? link.repository : link.pullRequest.repository;
-    const project =
+    const recentProject =
       repository === null
         ? undefined
         : findPromptLinkProjects(recentProjects(decisionThreads), repository)[0];
+    const project = recentProject && readNewThreadProject(recentProject);
     if (pullRequestThread !== undefined) {
       setState({ status: "opened" });
       setLaunch({ kind: "thread", thread: pullRequestThread });

@@ -112,7 +112,7 @@ profile** to inspect its Codex, Claude, OpenCode, and Antigravity instances, con
 you toggle an instance off, T3 remembers that choice across reloads.
 
 <p align="center">
-  <img src="../../.github/readme/fork/provider-settings.png" width="100%" alt="Settings, Providers, with Work and the Acme profile selected, showing Codex, Claude, and OpenCode instances">
+  <img src="../../.github/readme/fork/provider-settings.png" width="100%" alt="Settings, Providers, with Work and the Acme profile selected, showing Codex, Claude, OpenCode, and Antigravity instances">
 </p>
 
 ## Refresh catalogs and rotate keys

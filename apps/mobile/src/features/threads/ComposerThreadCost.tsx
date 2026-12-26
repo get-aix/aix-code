@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { formatUsd } from "@t3tools/shared/usageFormat";
 import { useGT } from "gt-react-native";
 import { Pressable, ScrollView, View } from "react-native";

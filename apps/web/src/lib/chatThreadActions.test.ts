@@ -1,9 +1,6 @@
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  type ModelSelection,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {

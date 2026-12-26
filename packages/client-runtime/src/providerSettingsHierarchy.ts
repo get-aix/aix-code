@@ -1,4 +1,7 @@
-import type { ProjectScope } from "@t3tools/contracts";
+import type { ProjectScope } from "@t3tools/contracts/project";
+import type { ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@t3tools/contracts/server";
+import { readProviderConfigText } from "./providerInstanceSettings.ts";
 import {
   aixMetadataFromInstanceId,
   resolvePickerHierarchy,
@@ -58,19 +61,28 @@ export function resolveProviderSettingsHierarchy<T extends ProviderSettingsEntry
   };
 }
 
-export function providerSettingsRowLabels(input: {
-  readonly driverLabel: string;
-  readonly displayName?: string | undefined;
-  /** aix names repeat the profile the selector already shows, and their account source is the managed gateway key. */
-  readonly isAix?: boolean | undefined;
-  readonly version?: string | null | undefined;
-  readonly status: string;
-  readonly accountSource?: string | undefined;
-}) {
-  const accountSource = input.accountSource?.trim();
+/** The aix profile that manages this provider, or undefined for one the user added. */
+export function instanceAixProfile(
+  instance: Pick<ProviderInstanceConfig, "config">,
+  provider: Pick<ServerProvider, "aixProfile" | "aixProfileLabel"> | undefined,
+): { readonly id: string; readonly label: string } | undefined {
+  const id = provider?.aixProfile ?? readProviderConfigText(instance.config, "aixProfile");
+  if (!id) return undefined;
+  const label =
+    provider?.aixProfileLabel ?? readProviderConfigText(instance.config, "aixProfileLabel");
+  return { id, label: label ?? id };
+}
+
+/** aix supplies its models as custom entries. They can be hidden, but not edited or removed. */
+export function aixModelLists<
+  T extends {
+    readonly models: ReadonlyArray<ServerProviderModel>;
+    readonly customModels: ReadonlyArray<unknown>;
+  },
+>(lists: T) {
   return {
-    title: (input.isAix ? undefined : input.displayName?.trim()) || input.driverLabel,
-    version: input.version ?? null,
-    detail: [input.status, input.isAix ? null : accountSource].filter(Boolean).join(" · "),
+    ...lists,
+    models: lists.models.map((model) => ({ ...model, isCustom: false })),
+    customModels: [],
   };
 }

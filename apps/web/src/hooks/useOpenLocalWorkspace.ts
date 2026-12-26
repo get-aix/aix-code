@@ -1,18 +1,17 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { projectScopeInput } from "@t3tools/client-runtime/environment";
 import {
   findProjectByPath,
   inferProjectTitleFromPath,
 } from "@t3tools/client-runtime/state/projects";
 import { useAtomValue } from "@effect/atom-react";
-import type { DesktopAppActivationRequest } from "@t3tools/contracts";
+import type { DesktopAppActivationRequest } from "@t3tools/contracts/desktopAppActivation";
 import { useMessages, msg } from "gt-react";
 
 import { handleDesktopAppActivationRequest } from "../desktopAppActivation";
+
 import { newProjectId } from "../lib/utils";
-import { useClientEnvironmentScope } from "../environmentScope";
-import { readProjects, useServerConfigs, waitForProject } from "../state/entities";
-import { useEnvironment } from "../state/environments";
+import { readProjects, waitForProject } from "../state/entities";
+import { readEnvironment, useEnvironmentConnectedWithConfig } from "../state/environments";
 import { localEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { projectEnvironment } from "../state/projects";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
@@ -20,6 +19,8 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { reportProjectFailure } from "./useProjectGroupUpdate";
 import { useNewThreadHandler } from "./useHandleNewThread";
+import { projectScopeInput } from "@t3tools/client-runtime/environment";
+import { useClientEnvironmentScope } from "../environmentScope";
 
 /**
  * Opens a folder on this computer as a project in this computer's environment: an
@@ -30,22 +31,21 @@ import { useNewThreadHandler } from "./useHandleNewThread";
 export function useOpenLocalWorkspace() {
   const m = useMessages();
   const { activeScope } = useClientEnvironmentScope();
-  const localEnvironment = useEnvironment(useAtomValue(localEnvironmentIdAtom));
-  const serverConfigs = useServerConfigs();
+  const localEnvironmentId = useAtomValue(localEnvironmentIdAtom);
+  const localConnectedWithConfig = useEnvironmentConnectedWithConfig(localEnvironmentId);
   const createProject = useAtomCommand(projectEnvironment.create, { reportFailure: false });
   const updateProject = useOrchestrationCommand(projectEnvironment.update, {
     label: "project unarchive",
   });
   const openThread = useNewThreadHandler();
-  const shellHasSnapshot = useEnvironmentShellHasSnapshot(localEnvironment?.environmentId ?? null);
-  const ready =
-    localEnvironment?.connection.phase === "connected" &&
-    localEnvironment.serverConfig !== null &&
-    shellHasSnapshot;
+  const shellHasSnapshot = useEnvironmentShellHasSnapshot(localEnvironmentId);
+  const ready = localConnectedWithConfig && shellHasSnapshot;
 
   const open = (request: DesktopAppActivationRequest) =>
     handleDesktopAppActivationRequest(request, {
       getTarget: () => {
+        if (localEnvironmentId === null) return null;
+        const localEnvironment = readEnvironment(localEnvironmentId);
         if (
           localEnvironment?.connection.phase !== "connected" ||
           localEnvironment.serverConfig === null
@@ -71,7 +71,7 @@ export function useOpenLocalWorkspace() {
             title: inferProjectTitleFromPath(workspaceRoot),
             workspaceRoot,
             ...projectScopeInput(
-              serverConfigs.get(environmentId)?.environment.capabilities,
+              readEnvironment(environmentId)?.serverConfig?.environment.capabilities,
               activeScope,
             ),
             createWorkspaceRootIfMissing: false,

@@ -6,7 +6,7 @@ import * as Fiber from "effect/Fiber";
 import * as PlatformError from "effect/PlatformError";
 import * as Result from "effect/Result";
 import * as TestClock from "effect/testing/TestClock";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import {

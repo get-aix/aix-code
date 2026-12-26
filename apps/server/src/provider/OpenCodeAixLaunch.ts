@@ -1,9 +1,11 @@
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SecureRandom from "effect/crypto/SecureRandom";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as OpenCodeRuntimeModule from "@t3tools/provider-opencode/server/OpenCodeRuntime";
 
@@ -120,12 +122,27 @@ const openAiBaseUrl = (endpoint: string): string => {
   return url.toString().replace(/\/$/u, "");
 };
 
+type InlineCompaction = Readonly<Record<string, unknown>>;
+
+const decodeInlineConfig = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
+);
+
+/** T3 turns off OpenCode 2's background compaction through inline config; anything else is a user override. */
+const inlineCompaction = (content: string): InlineCompaction | undefined => {
+  const config = Option.getOrUndefined(decodeInlineConfig(content));
+  if (config === undefined || Object.keys(config).join() !== "compaction") return undefined;
+  return P.isReadonlyObject(config.compaction) ? { ...config.compaction } : undefined;
+};
+
 /** The key is referenced, never inlined, so the config is safe to log and to hand to the child. */
 export function openCodeAixConfigContent(input: {
   readonly baseURL: string;
   readonly models: ReadonlyArray<OpenCodeAixModel>;
+  readonly compaction?: InlineCompaction | undefined;
 }): string {
   return JSON.stringify({
+    ...(input.compaction === undefined ? {} : { compaction: input.compaction }),
     enabled_providers: [OPENCODE_AIX_PROVIDER_ID],
     provider: {
       [OPENCODE_AIX_PROVIDER_ID]: {
@@ -153,7 +170,9 @@ export const resolveOpenCodeAixEnvironment = Effect.fn("OpenCodeAixLaunch.resolv
     if (!PROFILE_NAME.test(input.profileName)) {
       return yield* new OpenCodeAixLaunchError({ reason: "invalid-profile" });
     }
-    if (input.environment.OPENCODE_CONFIG_CONTENT !== undefined) {
+    const inlineConfig = input.environment.OPENCODE_CONFIG_CONTENT;
+    const compaction = inlineConfig === undefined ? undefined : inlineCompaction(inlineConfig);
+    if (inlineConfig !== undefined && compaction === undefined) {
       return yield* new OpenCodeAixLaunchError({ reason: "launch-conflict" });
     }
 
@@ -192,6 +211,7 @@ export const resolveOpenCodeAixEnvironment = Effect.fn("OpenCodeAixLaunch.resolv
     environment.OPENCODE_CONFIG_CONTENT = openCodeAixConfigContent({
       baseURL: openAiBaseUrl(resolved.endpoint),
       models: input.models,
+      compaction,
     });
     environment.XDG_CONFIG_HOME = path.join(profileRoot, "config");
     environment.XDG_DATA_HOME = path.join(profileRoot, "data");

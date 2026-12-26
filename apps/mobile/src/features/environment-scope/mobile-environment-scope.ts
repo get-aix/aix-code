@@ -6,7 +6,7 @@ import {
   type ScopedProject,
   type ScopedProjectThread,
 } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 export function isAndroidForkEnvironmentScopeEnabled(input: {
   readonly platformOS: string;

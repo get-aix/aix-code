@@ -194,7 +194,7 @@ providers, but without the Personal/Work switch or model details.
 5. Open the model picker, choose your profile in the footer, and start a thread.
 
 <p align="center">
-  <img src="./.github/readme/fork/provider-settings.png" width="100%" alt="Settings, Providers, with Work and the Acme profile selected, listing Codex, Claude, and OpenCode as Ready">
+  <img src="./.github/readme/fork/provider-settings.png" width="100%" alt="Settings, Providers, with Work and the Acme profile selected, listing Codex, Claude, OpenCode, and Antigravity as Ready">
 </p>
 
 ## aix profiles

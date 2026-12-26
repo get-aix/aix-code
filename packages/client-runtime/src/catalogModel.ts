@@ -1,4 +1,4 @@
-import type { CatalogModelMetadata } from "@t3tools/contracts";
+import type { CatalogModelMetadata } from "@t3tools/contracts/model";
 
 export function isFreeCatalogModel(metadata: CatalogModelMetadata | null | undefined): boolean {
   const pricing = metadata?.pricing;

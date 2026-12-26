@@ -3,10 +3,9 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { projectScopeInput } from "@t3tools/client-runtime/environment";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { AuthOrchestrationOperateScope, type ProjectScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import * as Haptics from "expo-haptics";
 import { getMessages, msg } from "gt-react-native";
 
@@ -14,12 +13,14 @@ import * as Dialog from "../../components/ui/Dialog";
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentProjects, projectEnvironment } from "../../state/projects";
-import { readEnvironmentScope } from "../../state/session";
 import { environmentServerConfigsAtom } from "../../state/server";
+import { readEnvironmentScope } from "../../state/session";
+import { projectScopeInput } from "@t3tools/client-runtime/environment";
+import type { ProjectScope } from "@t3tools/contracts/project";
 
 /** A No project thread that already has its own folder, on a server that can promote it. */
 export function canTurnThreadIntoProject(thread: EnvironmentThreadShell): boolean {
-  if (thread.worktreePath === null) return false;
+  if (thread.worktreePath === null || thread.lineage.sideChat) return false;
   const config = appAtomRegistry.get(environmentServerConfigsAtom).get(thread.environmentId);
   if (config?.environment.capabilities.threadProjectFromScratch !== true) return false;
   const project = appAtomRegistry.get(

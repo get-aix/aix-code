@@ -3,10 +3,12 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { LegendList } from "@legendapp/list/react-native";
 import { useNavigation } from "@react-navigation/native";
 import { scheduledTaskDestinationRows } from "@t3tools/client-runtime/scheduled-task-destination";
-import { resolveModelPickerProjectScope } from "@t3tools/client-runtime/provider-picker-hierarchy";
-import { scheduledTaskWorktreeBaseRef } from "@t3tools/client-runtime/scheduled-task-worktree";
-import { trimAsciiWhitespace } from "@t3tools/contracts";
-import { refSearchMatches } from "@t3tools/shared/git";
+import {
+  scheduledTaskBaseBranches,
+  scheduledTaskWorktreeBaseRef,
+} from "@t3tools/client-runtime/scheduled-task-worktree";
+import { trimAsciiWhitespace } from "@t3tools/contracts/baseSchemas";
+import { sanitizeNewRefName } from "@t3tools/shared/git";
 import * as Haptics from "expo-haptics";
 import { useMemo, useState } from "react";
 import { Platform } from "react-native";
@@ -26,6 +28,7 @@ import { BranchPickerScreen } from "../threads/NewTaskContextPickerScreens";
 import { ThreadSettingsPickerScreen } from "../threads/ThreadSettingsSheet";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { useScheduledTaskDestinationLabel, useScheduledTaskEditor } from "./scheduled-task-editor";
+import { resolveModelPickerProjectScope } from "@t3tools/client-runtime/provider-picker-hierarchy";
 
 function MissingTaskDraft() {
   const gt = useGT();
@@ -133,11 +136,9 @@ export function ScheduledTaskBranchPickerRouteScreen() {
   const branches = usePaginatedBranches({
     environmentId: editor?.environmentId ?? null,
     cwd: project?.workspaceRoot ?? null,
-    query: debouncedQuery,
+    query: sanitizeNewRefName(debouncedQuery),
   });
-  const visibleBranches = branches.refs.filter(
-    (branch) => !branch.isRemote && refSearchMatches(branch.name, query.trim()),
-  );
+  const visibleBranches = scheduledTaskBaseBranches(branches.refs, query);
 
   if (!editor) return <MissingTaskDraft />;
 

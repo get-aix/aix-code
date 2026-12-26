@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId } from "@t3tools/contracts";
-import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   selectEnvironmentAxis,
   selectProjectAxis,
   settingsScopeEnvironmentLabels,
   settingsScopeProjectScopeLabels,
 } from "./settingsScopeAxis";
+import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 
 describe("settings scope axes", () => {
   it("labels project scopes only once any project is Work", () => {

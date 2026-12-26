@@ -1,12 +1,11 @@
 import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderThreadId,
   ProviderSessionId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 import { calculateThreadCostSummary, type ThreadCostProjection } from "./threadCost.ts";
 

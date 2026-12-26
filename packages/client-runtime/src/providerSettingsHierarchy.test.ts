@@ -1,7 +1,7 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 import {
-  providerSettingsRowLabels,
+  aixModelLists,
   resolveProviderSettingsHierarchy,
   type ProviderSettingsEntry,
 } from "./providerSettingsHierarchy.ts";
@@ -70,42 +70,11 @@ describe("provider settings hierarchy", () => {
     expect(hierarchy.visibleEntries.map((item) => item.instanceId)).toEqual(["codex"]);
   });
 
-  it("formats consistent row titles, versions, status, and source", () => {
-    expect(
-      providerSettingsRowLabels({
-        driverLabel: "Codex",
-        displayName: "  My Codex  ",
-        version: "0.2.1",
-        status: "Available",
-        accountSource: "API key",
-      }),
-    ).toEqual({ title: "My Codex", version: "0.2.1", detail: "Available · API key" });
-    expect(
-      providerSettingsRowLabels({
-        driverLabel: "Codex",
-        displayName: "adCare · Codex",
-        isAix: true,
-        status: "Available",
-      }).title,
-    ).toBe("Codex");
-    expect(
-      providerSettingsRowLabels({
-        driverLabel: "Claude Code",
-        isAix: true,
-        status: "Ready",
-        accountSource: "Custom API endpoint",
-      }),
-    ).toEqual({ title: "Claude Code", version: null, detail: "Ready" });
-    expect(
-      providerSettingsRowLabels({
-        driverLabel: "Claude Code",
-        version: null,
-        status: "Authenticated · ChatGPT Plus Subscription",
-      }),
-    ).toEqual({
-      title: "Claude Code",
-      version: null,
-      detail: "Authenticated · ChatGPT Plus Subscription",
+  it("lists aix models as hideable, not as custom models the user can edit", () => {
+    const model = { slug: "gpt-6", name: "GPT-6", isCustom: true, capabilities: null };
+    expect(aixModelLists({ models: [model], customModels: [model] })).toEqual({
+      models: [{ ...model, isCustom: false }],
+      customModels: [],
     });
   });
 });

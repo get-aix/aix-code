@@ -1,5 +1,6 @@
 import { projectScopeInput } from "@t3tools/client-runtime/environment";
-import type { ExecutionEnvironmentCapabilities, ProjectScope } from "@t3tools/contracts";
+import type { ExecutionEnvironmentCapabilities } from "@t3tools/contracts/environment";
+import type { ProjectScope } from "@t3tools/contracts/project";
 import { newTaskFlowKey } from "../threads/new-task-flow-state";
 import { isDraftThreadRoute, type NewTaskDraftRouteParams } from "../threads/thread-route-state";
 

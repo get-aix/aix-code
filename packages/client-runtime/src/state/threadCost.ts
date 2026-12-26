@@ -1,6 +1,7 @@
-import { ORCHESTRATION_V2_WS_METHODS, type ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentThreadStructure } from "./models.ts";
 import { createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";

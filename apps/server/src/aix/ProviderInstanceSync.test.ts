@@ -1,15 +1,13 @@
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
-  ClaudeSettings,
-  CodexSettings,
   ProviderDriverKind,
   ProviderInstanceId,
   type ProviderInstanceConfig,
-  ModelSelection,
   ProviderInstanceConfigMap,
   type ProviderInstanceMutation,
-  ServerConfigStreamProviderStatusesEvent,
-  ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import { ServerConfigStreamProviderStatusesEvent, ServerProvider } from "@t3tools/contracts/server";
+import { ClaudeSettings, CodexSettings } from "@t3tools/contracts/settings";
 import { providerModelsFromSettings } from "@t3tools/provider-core/server/snapshotProbe";
 import { it as effectIt } from "@effect/vitest";
 import * as Cause from "effect/Cause";

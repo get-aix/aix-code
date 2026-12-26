@@ -1,5 +1,5 @@
 import type { AixProviderProfile } from "@t3tools/client-runtime/provider-picker-hierarchy";
-import type { ProjectScope } from "@t3tools/contracts";
+import type { ProjectScope } from "@t3tools/contracts/project";
 import { createContext, useContext } from "react";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 

@@ -1,4 +1,5 @@
-import type { ModelLane, ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ModelLane } from "@t3tools/contracts/providerInstance";
 import { T, useGT, useMessages } from "gt-react";
 import {
   allowedLanesForProject,

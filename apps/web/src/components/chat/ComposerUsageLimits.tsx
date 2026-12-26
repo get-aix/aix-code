@@ -1,17 +1,9 @@
-import type {
-  EnvironmentId,
-  ProviderInstanceId,
-  UsageLimitsReport,
-  UsageScope,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { UsageLimitsReport } from "@t3tools/contracts/providerUsageLimits";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
-import { paceRemainingPercent, resolveUsageLimitAccountsScope } from "@t3tools/shared/usageLimits";
-import { formatUsd } from "@t3tools/shared/usageFormat";
-import { composerWorkUsage } from "@t3tools/client-runtime/state/usage-grouping";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { mSource, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { GaugeIcon } from "lucide-react";
-import { useState } from "react";
 
 import type { MessageResolver } from "../../i18n/messages";
 import { ensureLocalApi } from "../../localApi";
@@ -20,9 +12,15 @@ import { Button } from "../ui/button";
 import { providerClients } from "../settings/providerDriverMeta";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
 import { LimitWindows, ResetCredits } from "../usage/UsageLimits";
-import { UsageScopeControl } from "../usage/UsageScopeControl";
 import { ComposerBanner } from "./ComposerBanner";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { UsageScope } from "@t3tools/contracts/usage";
+import { paceRemainingPercent, resolveUsageLimitAccountsScope } from "@t3tools/shared/usageLimits";
+import { formatUsd } from "@t3tools/shared/usageFormat";
+import { composerWorkUsage } from "@t3tools/client-runtime/state/usage-grouping";
+import { useState } from "react";
+import { UsageScopeControl } from "../usage/UsageScopeControl";
 
 function accountLabel(account: UsageLimitsReport["accounts"][number]): string {
   if (account.limits.profileName) {
